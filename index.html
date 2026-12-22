@@ -485,6 +485,9 @@
           chorus: false,
           tremolo: false,
           bpm: 70,
+          harmKeyIdx: 0,
+          harmFlavor: 'basic',
+          harmSelDeg: 0,
           strumPattern: '1x',
           progression: [],
           activeProjectId: null,
@@ -510,9 +513,6 @@
 
       /* HARMONY & CAGED RUNTIME STATE */
       var harmTab = 'circle';
-      var harmKeyIdx = 7; // G Major / Em
-      var harmFlavor = 'indie';
-      var harmSelDeg = 0;
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
 
       /* SEQUENCER & LIVE MAQUETA RUNTIME STATE */
@@ -1018,6 +1018,10 @@
           if (qual === 'm7')    return [-1, b, b + 2, b, b + 1, b];
           if (qual === 'add9')  return [-1, b, b + 2, b + 4, b + 2, b];
           if (qual === '7')     return [-1, b, b + 2, b, b + 2, b];
+          if (qual === '7#9')   return [-1, b, b + 1, b, b + 3, -1];
+          if (qual === 'sus2')  return [-1, b, b + 2, b, b + 2, b];
+          if (qual === 'sus4')  return [-1, b, b + 2, b + 3, b + 3, b];
+          if (qual === '5')     return [-1, b, b + 2, b + 2, -1, -1];
           if (qual === 'm7b5')  return [-1, b, b + 1, b, b + 1, -1];
           if (qual === 'dim')   return [-1, b, b + 1, b + 2, b + 1, -1];
         } else {
@@ -1027,6 +1031,10 @@
           if (qual === 'm7')    return [b, b + 2, b, b, b, b];
           if (qual === 'add9')  return [b, b + 2, b + 4, b + 1, b, b];
           if (qual === '7')     return [b, b + 2, b, b + 1, b, b];
+          if (qual === '7#9')   return [b, -1, b, b + 1, b + 3, -1];
+          if (qual === 'sus2')  return [b, b + 2, b + 4, b + 4, b, b];
+          if (qual === 'sus4')  return [b, b + 2, b + 2, b + 2, b, b];
+          if (qual === '5')     return [b, b + 2, b + 2, -1, -1, -1];
           if (qual === 'm7b5')  return [b, -1, b, b, Math.max(0, b - 1), -1];
           if (qual === 'dim')   return [b, -1, b + 1, b + 2, b + 1, -1];
         }
@@ -1036,9 +1044,17 @@
       function getDiatonicChord(keyPc, degIdx, flavor) {
         var SCALE = [0, 2, 4, 5, 7, 9, 11];
         var ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
-        var BASIC_Q = ['maj', 'm', 'm', 'maj', 'maj', 'm', 'dim'];
-        var INDIE_Q = ['maj7', 'm7', 'm7', 'maj7', 'add9', 'm7', 'm7b5'];
-        var q = flavor === 'indie' ? INDIE_Q[degIdx] : BASIC_Q[degIdx];
+        var BASIC_Q    = ['maj',  'm',    'm',    'maj',  'maj',  'm',    'dim'];
+        var SEVENTH_Q  = ['maj7', 'm7',   'm7',   'maj7', '7',    'm7',   'm7b5'];
+        var EXTENDED_Q = ['maj7', 'm7',   'm7',   'maj7', 'add9', 'm7',   'm7b5'];
+        var SUS_Q      = ['sus2', 'sus4', 'sus2', 'add9', 'sus4', 'sus2', 'sus4'];
+        var POWER_Q    = ['5',    '5',    '5',    '5',    '5',    '5',    '5'];
+        var table = BASIC_Q;
+        if (flavor === 'seventh') table = SEVENTH_Q;
+        else if (flavor === 'extended' || flavor === 'indie') table = EXTENDED_Q;
+        else if (flavor === 'sus') table = SUS_Q;
+        else if (flavor === 'power') table = POWER_Q;
+        var q = table[degIdx];
         var rPc = (keyPc + SCALE[degIdx]) % 12;
         var suf = q === 'maj' ? '' : q;
         return {
@@ -1166,7 +1182,7 @@
         }
         if (liveBank === 'circle') {
           for (var d = 0; d < 7; d++) {
-            var ch = getDiatonicChord(harmKeyIdx, d, harmFlavor);
+            var ch = getDiatonicChord(state.harmKeyIdx, d, state.harmFlavor);
             pads.push({ frets: ch.frets.slice(), label: ch.labelEn, roman: ch.roman });
             seen[fKey(ch.frets)] = true;
           }
@@ -1181,7 +1197,7 @@
           });
           if (!pads.length) {
             for (var d2 = 0; d2 < 4; d2++) {
-              var ch2 = getDiatonicChord(harmKeyIdx, d2, harmFlavor);
+              var ch2 = getDiatonicChord(state.harmKeyIdx, d2, state.harmFlavor);
               pads.push({ frets: ch2.frets.slice(), label: ch2.labelEn, roman: ch2.roman });
               seen[fKey(ch2.frets)] = true;
             }
@@ -1922,19 +1938,27 @@
         bd.appendChild(topRow);
 
         if (harmTab === 'circle') {
-          var flSeg = mk('div', 'seg seg-sq'); flSeg.style.width = '100%';
-          var bf1 = mk('button', harmFlavor === 'basic' ? 'active' : '', es ? 'Básicos (Triadas)' : 'Basic (Triads)'); bf1.type = 'button'; bf1.style.flex = '1';
-          var bf2 = mk('button', harmFlavor === 'indie' ? 'active' : '', 'Indie / Dreamy (maj7 · m7 · add9)'); bf2.type = 'button'; bf2.style.flex = '1';
-          bf1.addEventListener('click', function () { harmFlavor = 'basic'; renderAll(); });
-          bf2.addEventListener('click', function () { harmFlavor = 'indie'; renderAll(); });
-          flSeg.appendChild(bf1); flSeg.appendChild(bf2);
-          bd.appendChild(flSeg);
+          var flRow = mk('div', 'row');
+          var FLAVORS = [
+            ['basic',    es ? 'Triadas' : 'Triads'],
+            ['seventh',  es ? 'Séptimas' : 'Sevenths'],
+            ['extended', es ? 'Extendidos' : 'Extended'],
+            ['sus',      es ? 'Suspendidos' : 'Suspended'],
+            ['power',    'Power (5)']
+          ];
+          FLAVORS.forEach(function (fl) {
+            var fb = mk('button', 'btn xs' + (state.harmFlavor === fl[0] ? ' active' : ''), fl[1]);
+            fb.type = 'button';
+            fb.addEventListener('click', function () { state.harmFlavor = fl[0]; saveState(); renderAll(); });
+            flRow.appendChild(fb);
+          });
+          bd.appendChild(flRow);
 
           // DUAL-RING INTERACTIVE SVG CIRCLE OF FIFTHS
           var cWrap = mk('div', 'circle-wrap');
           var svg = svgEl('svg', { viewBox: '0 0 280 280' });
           var cx = 140, cy = 140;
-          var activeCircleIdx = CIRCLE_KEYS.indexOf(harmKeyIdx);
+          var activeCircleIdx = CIRCLE_KEYS.indexOf(state.harmKeyIdx);
           var leftIdx = (activeCircleIdx + 11) % 12;  // IV
           var rightIdx = (activeCircleIdx + 1) % 12;  // V
 
@@ -1963,7 +1987,7 @@
               });
               mt.textContent = pcName(kPc);
               gMaj.appendChild(mt);
-              gMaj.addEventListener('click', function () { harmKeyIdx = kPc; harmSelDeg = 0; renderAll(); });
+              gMaj.addEventListener('click', function () { state.harmKeyIdx = kPc; state.harmSelDeg = 0; saveState(); renderAll(); });
               svg.appendChild(gMaj);
 
               // Inner Relative Minor Wedge
@@ -1981,7 +2005,7 @@
               });
               nt.textContent = pcName(relMinPc) + 'm';
               gMin.appendChild(nt);
-              gMin.addEventListener('click', function () { harmKeyIdx = kPc; harmSelDeg = 5; renderAll(); });
+              gMin.addEventListener('click', function () { state.harmKeyIdx = kPc; state.harmSelDeg = 5; saveState(); renderAll(); });
               svg.appendChild(gMin);
             })(i);
           }
@@ -1989,9 +2013,9 @@
           // Center Hub
           svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 46, fill: '#0a0a0a', stroke: '#3f3f3f', 'stroke-width': 1.5 }));
           var hub1 = svgEl('text', { x: cx, y: cy - 3, fill: '#ffffff', 'font-size': '13.5', 'font-family': 'Georgia, serif', 'font-weight': '700', 'text-anchor': 'middle' });
-          hub1.textContent = pcName(harmKeyIdx) + (es ? ' Mayor' : ' Major');
+          hub1.textContent = pcName(state.harmKeyIdx) + (es ? ' Mayor' : ' Major');
           var hub2 = svgEl('text', { x: cx, y: cy + 14, fill: '#8a8a8a', 'font-size': '10.5', 'font-family': 'monospace', 'text-anchor': 'middle' });
-          hub2.textContent = '/ ' + pcName((harmKeyIdx + 9) % 12) + 'm';
+          hub2.textContent = '/ ' + pcName((state.harmKeyIdx + 9) % 12) + 'm';
           svg.appendChild(hub1); svg.appendChild(hub2);
           cWrap.appendChild(svg);
           bd.appendChild(cWrap);
@@ -2001,17 +2025,17 @@
           var diaChords = [];
           for (var d = 0; d < 7; d++) {
             (function (degIdx) {
-              var ch = getDiatonicChord(harmKeyIdx, degIdx, harmFlavor);
+              var ch = getDiatonicChord(state.harmKeyIdx, degIdx, state.harmFlavor);
               diaChords.push(ch);
-              var isSel = harmSelDeg === degIdx;
+              var isSel = state.harmSelDeg === degIdx;
               var card = mk('button', 'dia-card' + (isSel ? ' active' : '')); card.type = 'button';
               card.appendChild(mk('span', 'dia-roman', ch.roman));
               var mw = mk('div', 'dia-mini'); mw.appendChild(renderMiniSVG(ch.frets, isSel)); card.appendChild(mw);
               card.appendChild(mk('span', 'dia-name', translateChordLabel(ch.labelEn)));
               card.addEventListener('click', function () {
-                harmSelDeg = degIdx;
+                state.harmSelDeg = degIdx;
                 playChord(ch.frets, 0.95, false);
-                renderAll();
+                saveState(); renderAll();
               });
               dGrid.appendChild(card);
             })(d);
@@ -2019,7 +2043,7 @@
           bd.appendChild(dGrid);
 
           // Quick Actions for Selected Chord
-          var selCh = diaChords[harmSelDeg] || diaChords[0];
+          var selCh = diaChords[state.harmSelDeg] || diaChords[0];
           var actRow = mk('div', 'grid-2');
           var bToF = mk('button', 'btn sm', es ? 'Al diapasón' : 'To fretboard'); bToF.type = 'button';
           bToF.addEventListener('click', function () { loadChordToEditor(selCh.frets); toast(translateChordLabel(selCh.labelEn)); });
@@ -2034,20 +2058,20 @@
           // Rich Chess-Style "Siguientes jugadas"
           var chessBox = mk('div', 'list-card');
           chessBox.appendChild(mk('strong', '', (es ? 'Siguientes jugadas desde ' : 'Next moves from ') + selCh.roman + ' (' + translateChordLabel(selCh.labelEn) + ')'));
-          (CHESS_SUGGESTIONS[harmSelDeg] || CHESS_SUGGESTIONS[0]).forEach(function (sug) {
+          (CHESS_SUGGESTIONS[state.harmSelDeg] || CHESS_SUGGESTIONS[0]).forEach(function (sug) {
             var nch = diaChords[sug.d];
             var item = mk('div', 'chess-item');
             var left = mk('div', 'chess-l');
             left.appendChild(mk('strong', '', nch.roman + ' · ' + translateChordLabel(nch.labelEn)));
             left.appendChild(mk('span', 'mut', es ? sug.tagEs : sug.tagEn));
             left.addEventListener('click', function () {
-              harmSelDeg = sug.d;
+              state.harmSelDeg = sug.d;
               playChord(nch.frets, 0.95, false);
-              renderAll();
+              saveState(); renderAll();
             });
             var bAdd = mk('button', 'btn xs pri', '+ Prog'); bAdd.type = 'button';
             bAdd.addEventListener('click', function () {
-              harmSelDeg = sug.d;
+              state.harmSelDeg = sug.d;
               playChord(nch.frets, 0.9, false);
               state.progression.push({ frets: nch.frets.slice(), label: nch.labelEn, beats: 4, isRest: false });
               saveState(); renderAll(); toast('+ ' + translateChordLabel(nch.labelEn));
@@ -2709,7 +2733,7 @@
         };
         var badges = {
           progression: liveRecActive ? '● LIVE' : (seqPlaying ? '▶ ' + state.bpm : String(state.progression.length)),
-          harmony: pcName(harmKeyIdx),
+          harmony: pcName(state.harmKeyIdx),
           mic: micActive ? '🎙 ON' : '',
           library: String(state.projects.length),
           openchords: '',
