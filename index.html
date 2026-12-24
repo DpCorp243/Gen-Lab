@@ -517,7 +517,10 @@
           drumSteps: [
             [1, 0, 0, 0, 1, 0, 1, 0], // Kick
             [0, 0, 1, 0, 0, 0, 1, 0], // Snare
-            [1, 1, 1, 1, 1, 1, 1, 1]  // Hi-hat
+            [1, 1, 1, 1, 1, 1, 1, 1], // Hat
+            [0, 0, 0, 1, 0, 0, 0, 1], // O.Hat
+            [0, 0, 0, 0, 0, 0, 1, 0], // Low Tom
+            [0, 0, 0, 0, 0, 1, 0, 0]  // Mid Tom
           ],
           progression: [],
           activeProjectId: null,
@@ -829,32 +832,49 @@
       /* DRUM MACHINE SYNTH (WEB AUDIO API) */
       var DRUM_PRESETS = {
         indie: [
-          [1, 0, 0, 0, 1, 0, 1, 0],
-          [0, 0, 1, 0, 0, 0, 1, 0],
-          [1, 1, 1, 1, 1, 1, 1, 1]
+          [1, 0, 0, 0, 1, 0, 1, 0], // Kick
+          [0, 0, 1, 0, 0, 0, 1, 0], // Snare
+          [1, 1, 1, 1, 1, 1, 1, 1], // Hat
+          [0, 0, 0, 1, 0, 0, 0, 1], // O.Hat
+          [0, 0, 0, 0, 0, 0, 0, 0], // Low Tom
+          [0, 0, 0, 0, 0, 0, 0, 0]  // Mid Tom
         ],
         rock: [
           [1, 0, 0, 0, 1, 0, 0, 0],
           [0, 0, 1, 0, 0, 0, 1, 0],
-          [1, 0, 1, 0, 1, 0, 1, 0]
+          [1, 0, 1, 0, 1, 0, 1, 0],
+          [0, 0, 0, 0, 0, 0, 0, 1],
+          [0, 0, 0, 0, 0, 0, 1, 0],
+          [0, 0, 0, 0, 0, 1, 0, 0]
         ],
         lofi: [
           [1, 0, 0, 1, 0, 0, 1, 0],
           [0, 0, 1, 0, 0, 0, 1, 1],
-          [1, 0, 1, 1, 1, 0, 1, 0]
+          [1, 0, 1, 1, 1, 0, 1, 0],
+          [0, 0, 0, 0, 0, 0, 0, 1],
+          [0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 1, 0, 0, 0]
         ],
         bossa: [
           [1, 0, 0, 1, 1, 0, 0, 1],
           [0, 1, 0, 0, 1, 0, 1, 0],
-          [1, 1, 1, 1, 1, 1, 1, 1]
+          [1, 1, 1, 1, 1, 1, 1, 1],
+          [0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 1, 0, 0, 0, 1, 0],
+          [0, 0, 0, 0, 1, 0, 0, 0]
         ]
       };
       var drumStepCursor = -1;
       var drumEighthCount = 0;
 
       function ensureDrumState() {
-        if (!Array.isArray(state.drumSteps) || state.drumSteps.length !== 3) {
+        if (!Array.isArray(state.drumSteps) || state.drumSteps.length === 0) {
           state.drumSteps = DRUM_PRESETS.indie.map(function (r) { return r.slice(); });
+        } else {
+          while (state.drumSteps.length < 6) {
+            state.drumSteps.push([0, 0, 0, 0, 0, 0, 0, 0]);
+          }
+          if (state.drumSteps.length > 6) state.drumSteps = state.drumSteps.slice(0, 6);
         }
         if (typeof state.drumOn !== 'boolean') state.drumOn = false;
         if (typeof state.drumVol !== 'number') state.drumVol = 70;
@@ -901,8 +921,8 @@
           sg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
           sOsc.connect(sg); sg.connect(ctx.destination);
           sOsc.start(now); sOsc.stop(now + 0.1);
-        } else {
-          // Hi-hat (crisp highpass noise)
+        } else if (voice === 2) {
+          // Hi-hat (crisp closed highpass noise)
           var hLen = Math.floor(ctx.sampleRate * 0.055);
           var hBuf = ctx.createBuffer(1, hLen, ctx.sampleRate);
           var hData = hBuf.getChannelData(0);
@@ -916,17 +936,92 @@
           hg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
           hNoise.connect(hp); hp.connect(hg); hg.connect(ctx.destination);
           hNoise.start(now);
+        } else if (voice === 3) {
+          // Open Hi-hat (longer shimmer)
+          var ohLen = Math.floor(ctx.sampleRate * 0.24);
+          var ohBuf = ctx.createBuffer(1, ohLen, ctx.sampleRate);
+          var ohData = ohBuf.getChannelData(0);
+          for (var k = 0; k < ohLen; k++) ohData[k] = Math.random() * 2 - 1;
+          var ohNoise = ctx.createBufferSource();
+          ohNoise.buffer = ohBuf;
+          var ohHp = ctx.createBiquadFilter();
+          ohHp.type = 'highpass'; ohHp.frequency.setValueAtTime(6000, now);
+          var ohG = ctx.createGain();
+          ohG.gain.setValueAtTime(0.16 * v, now);
+          ohG.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          ohNoise.connect(ohHp); ohHp.connect(ohG); ohG.connect(ctx.destination);
+          ohNoise.start(now);
+        } else if (voice === 4) {
+          // Low Tom (floor tom pitch drop)
+          var ltOsc = ctx.createOscillator();
+          var ltG = ctx.createGain();
+          ltOsc.type = 'sine';
+          ltOsc.frequency.setValueAtTime(115, now);
+          ltOsc.frequency.exponentialRampToValueAtTime(62, now + 0.22);
+          ltG.gain.setValueAtTime(0.36 * v, now);
+          ltG.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          ltOsc.connect(ltG); ltG.connect(ctx.destination);
+          ltOsc.start(now); ltOsc.stop(now + 0.28);
+        } else {
+          // Mid Tom (rack tom pitch drop)
+          var mtOsc = ctx.createOscillator();
+          var mtG = ctx.createGain();
+          mtOsc.type = 'sine';
+          mtOsc.frequency.setValueAtTime(175, now);
+          mtOsc.frequency.exponentialRampToValueAtTime(98, now + 0.18);
+          mtG.gain.setValueAtTime(0.32 * v, now);
+          mtG.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          mtOsc.connect(mtG); mtG.connect(ctx.destination);
+          mtOsc.start(now); mtOsc.stop(now + 0.24);
         }
       }
 
-      function triggerDrumStep(stepIdx) {
+      function triggerDrumStep(stepIdx, force) {
         ensureDrumState();
-        if (!state.drumOn) return;
-        for (var v = 0; v < 3; v++) {
+        if (!state.drumOn && !force) return;
+        for (var v = 0; v < 6; v++) {
           if (state.drumSteps[v] && state.drumSteps[v][stepIdx]) {
             playDrumVoice(v, state.drumVol);
           }
         }
+      }
+
+      var drumSoloPlaying = false;
+      var drumSoloTimer = null;
+
+      function stopDrumSolo(skipRender) {
+        drumSoloPlaying = false;
+        drumStepCursor = -1;
+        drumEighthCount = 0;
+        if (drumSoloTimer) { clearTimeout(drumSoloTimer); drumSoloTimer = null; }
+        if (!skipRender) renderAll();
+      }
+
+      function scheduleDrumSoloTick() {
+        if (!drumSoloPlaying) return;
+        var beatMs = 60000 / Math.max(40, Math.min(200, state.bpm || 70));
+        var eighthMs = Math.round(beatMs / 2);
+        drumStepCursor = drumEighthCount % 8;
+        triggerDrumStep(drumStepCursor, true);
+        drumEighthCount++;
+        var steps = document.querySelectorAll('.dm-step');
+        for (var i = 0; i < steps.length; i++) {
+          steps[i].classList.toggle('cur', (i % 8) === drumStepCursor);
+        }
+        drumSoloTimer = setTimeout(scheduleDrumSoloTick, eighthMs);
+      }
+
+      function startDrumSolo() {
+        stopSequencer();
+        ensureAudio();
+        ensureDrumState();
+        state.drumOn = true;
+        drumSoloPlaying = true;
+        drumStepCursor = -1;
+        drumEighthCount = 0;
+        saveState();
+        renderAll();
+        scheduleDrumSoloTick();
       }
 
       /* =====================================================================
@@ -1495,7 +1590,7 @@
 
       function startSequencer() {
         if (!state.progression.length) { toast(state.uiLang === 'es' ? 'Secuencia vacía' : 'Sequence empty'); return; }
-        stopLiveMaqueta(false); stopTimedPractice();
+        stopDrumSolo(true); stopLiveMaqueta(false); stopTimedPractice();
         ensureAudio();
         seqPlaying = true;
         if (seqCountIn) { seqInCount = true; seqCountBeat = 0; seqStepIdx = -1; seqQuarterInStep = 0; }
@@ -1898,14 +1993,23 @@
         var dmCard = mk('div', 'list-card');
         var dmHdr = mk('div', 'row-between');
         dmHdr.appendChild(mk('strong', '', es ? 'Drum Machine (8 pasos)' : 'Drum Machine (8 steps)'));
+        var dmHdrActs = mk('div', 'row');
+        var bDmPlay = mk('button', 'btn xs' + (drumSoloPlaying ? ' active' : ' pri'), drumSoloPlaying ? (es ? '■ Stop' : '■ Stop') : (es ? '▶ Play' : '▶ Play'));
+        bDmPlay.type = 'button';
+        bDmPlay.addEventListener('click', function () {
+          if (drumSoloPlaying) stopDrumSolo(false); else startDrumSolo();
+        });
         var bDmOn = mk('button', 'btn xs' + (state.drumOn ? ' active' : ''), state.drumOn ? 'ON' : 'OFF');
         bDmOn.type = 'button';
         bDmOn.addEventListener('click', function () {
           state.drumOn = !state.drumOn;
+          if (!state.drumOn && drumSoloPlaying) stopDrumSolo(true);
           if (state.drumOn) ensureAudio();
           saveState(); renderAll();
         });
-        dmHdr.appendChild(bDmOn);
+        dmHdrActs.appendChild(bDmPlay);
+        dmHdrActs.appendChild(bDmOn);
+        dmHdr.appendChild(dmHdrActs);
         dmCard.appendChild(dmHdr);
 
         var dmPresRow = mk('div', 'row');
@@ -1921,15 +2025,15 @@
         });
         var bDmClr = mk('button', 'btn xs', es ? 'Vaciar' : 'Clear'); bDmClr.type = 'button';
         bDmClr.addEventListener('click', function () {
-          state.drumSteps = [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]];
+          state.drumSteps = [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]];
           saveState(); renderAll();
         });
         dmPresRow.appendChild(bDmClr);
         dmCard.appendChild(dmPresRow);
 
         var dmGrid = mk('div', 'dm-grid');
-        var dmNames = ['Kick', 'Snare', 'Hat'];
-        for (var dv = 0; dv < 3; dv++) {
+        var dmNames = ['Kick', 'Snare', 'Hat', 'O.Hat', 'L.Tom', 'M.Tom'];
+        for (var dv = 0; dv < 6; dv++) {
           (function (vIdx) {
             var lbl = mk('span', 'dm-row-lbl', dmNames[vIdx]);
             lbl.style.cursor = 'pointer';
@@ -1938,7 +2042,7 @@
             for (var ds = 0; ds < 8; ds++) {
               (function (sIdx) {
                 var isOn = !!state.drumSteps[vIdx][sIdx];
-                var isCur = seqPlaying && !seqInCount && state.drumOn && drumStepCursor === sIdx;
+                var isCur = ((seqPlaying && !seqInCount && state.drumOn) || drumSoloPlaying) && drumStepCursor === sIdx;
                 var cls = 'dm-step' + (isOn ? ' on' : '') + (isCur ? ' cur' : '') + (sIdx % 2 === 0 ? ' beat-start' : '');
                 var sb = mk('button', cls, ''); sb.type = 'button';
                 sb.addEventListener('click', function () {
