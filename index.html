@@ -295,6 +295,32 @@
     .dm-step.cur { box-shadow: 0 0 0 2px #f59e0b; border-color: #f59e0b; }
     .dm-step.beat-start { border-color: var(--border-hi); }
 
+    /* Solo Tab Sequencer (Djence-style) */
+    .solo-tab-wrap {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      background: #0a0a0a; border: 1px solid var(--border); border-radius: 12px; padding: 8px;
+    }
+    .solo-grid {
+      display: grid;
+      grid-template-columns: 22px repeat(8, minmax(34px, 1fr));
+      gap: 3px; align-items: center; min-width: 320px;
+    }
+    .solo-str-lbl {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--mut); text-align: center;
+    }
+    .solo-cell {
+      height: 26px; border-radius: 6px;
+      background: #141414; border: 1px solid var(--border);
+      color: var(--ink); font-family: var(--mono); font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0; position: relative;
+      transition: background 80ms, border-color 80ms, transform 60ms;
+    }
+    .solo-cell:active { transform: scale(0.92); }
+    .solo-cell.has-note { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+    .solo-cell.cur { box-shadow: 0 0 0 2px #f59e0b; border-color: #f59e0b; }
+    .solo-cell.beat-start { border-color: var(--border-hi); }
+
     /* Tuner & Practice */
     .tuner-note { font-family: var(--serif); font-size: 46px; font-weight: 700; text-align: center; line-height: 1; }
     .gauge-track {
@@ -512,7 +538,19 @@
           harmSelDeg: 0,
           strumPattern: '1x',
           drumOn: false,
+          drumBpm: 70,
           drumVol: 70,
+          soloOn: false,
+          soloBpm: 90,
+          soloVol: 85,
+          soloSteps: [
+            [-1, -1, -1, -1, -1, -1, -1, -1], // e (high)
+            [-1, -1,  8, -1,  8, -1, 10, -1], // B
+            [-1,  7, -1,  9, -1,  9, -1, -1], // G
+            [ 7, -1, -1, -1, -1, -1, -1, -1], // D
+            [-1, -1, -1, -1, -1, -1, -1, -1], // A
+            [-1, -1, -1, -1, -1, -1, -1, -1]  // E (low)
+          ],
           drumPreset: 'indie',
           drumSteps: [
             [1, 0, 0, 0, 1, 0, 1, 0], // Kick
@@ -1177,7 +1215,7 @@
 
       function scheduleDrumSoloTick() {
         if (!drumSoloPlaying) return;
-        var beatMs = 60000 / Math.max(40, Math.min(200, state.bpm || 70));
+        var beatMs = 60000 / Math.max(40, Math.min(200, state.drumBpm || state.bpm || 70));
         var eighthMs = Math.round(beatMs / 2);
         drumStepCursor = drumEighthCount % 8;
         triggerDrumStep(drumStepCursor, true);
@@ -1200,6 +1238,72 @@
         saveState();
         renderAll();
         scheduleDrumSoloTick();
+      }
+
+      /* SOLO TAB SEQUENCER ENGINE (INDEPENDENT BPM) */
+      var soloPlaying = false;
+      var soloTimer = null;
+      var soloCursor = -1;
+      var soloEighthCount = 0;
+      var SOLO_OPEN_MIDI = [64, 59, 55, 50, 45, 40]; // e B G D A E (top-to-bottom tab order)
+      var SOLO_STR_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
+
+      function ensureSoloState() {
+        if (!Array.isArray(state.soloSteps) || state.soloSteps.length !== 6) {
+          state.soloSteps = [
+            [-1,-1,-1,-1,-1,-1,-1,-1],
+            [-1,-1, 8,-1, 8,-1,10,-1],
+            [-1, 7,-1, 9,-1, 9,-1,-1],
+            [ 7,-1,-1,-1,-1,-1,-1,-1],
+            [-1,-1,-1,-1,-1,-1,-1,-1],
+            [-1,-1,-1,-1,-1,-1,-1,-1]
+          ];
+        }
+        if (typeof state.soloBpm !== 'number') state.soloBpm = 90;
+        if (typeof state.soloVol !== 'number') state.soloVol = 85;
+      }
+
+      function stopSoloPlayer(skipRender) {
+        soloPlaying = false;
+        soloCursor = -1;
+        soloEighthCount = 0;
+        if (soloTimer) { clearTimeout(soloTimer); soloTimer = null; }
+        if (!skipRender) renderAll();
+      }
+
+      function triggerSoloCol(colIdx) {
+        ensureSoloState();
+        var v = Math.max(0.1, Math.min(1, (state.soloVol || 85) / 100));
+        for (var r = 0; r < 6; r++) {
+          var f = state.soloSteps[r][colIdx];
+          if (f !== null && f !== undefined && f >= 0) {
+            playMidiNote(SOLO_OPEN_MIDI[r] + f, 0, 0.55, v);
+          }
+        }
+      }
+
+      function scheduleSoloTick() {
+        if (!soloPlaying) return;
+        var beatMs = 60000 / Math.max(40, Math.min(220, state.soloBpm || 90));
+        var eighthMs = Math.round(beatMs / 2);
+        soloCursor = soloEighthCount % 8;
+        triggerSoloCol(soloCursor);
+        soloEighthCount++;
+        var cells = document.querySelectorAll('.solo-cell');
+        for (var i = 0; i < cells.length; i++) {
+          cells[i].classList.toggle('cur', (i % 8) === soloCursor);
+        }
+        soloTimer = setTimeout(scheduleSoloTick, eighthMs);
+      }
+
+      function startSoloPlayer() {
+        ensureAudio();
+        ensureSoloState();
+        soloPlaying = true;
+        soloCursor = -1;
+        soloEighthCount = 0;
+        renderAll();
+        scheduleSoloTick();
       }
 
       /* =====================================================================
@@ -2339,6 +2443,20 @@
         dmVolRow.appendChild(dmVolLbl); dmVolRow.appendChild(dmVolRng);
         dmCard.appendChild(dmVolRow);
 
+        var dmBpmVal = state.drumBpm || state.bpm || 70;
+        var dmBpmRow = mk('div', 'row');
+        var dmBpmLbl = mk('span', 'mut mono', 'BPM ' + dmBpmVal);
+        var dmBpmRng = document.createElement('input');
+        dmBpmRng.type = 'range'; dmBpmRng.min = '40'; dmBpmRng.max = '200';
+        dmBpmRng.value = String(dmBpmVal); dmBpmRng.style.flex = '1';
+        dmBpmRng.addEventListener('input', function () {
+          state.drumBpm = Number(dmBpmRng.value);
+          dmBpmLbl.textContent = 'BPM ' + state.drumBpm;
+          saveState();
+        });
+        dmBpmRow.appendChild(dmBpmLbl); dmBpmRow.appendChild(dmBpmRng);
+        dmCard.appendChild(dmBpmRow);
+
         // Custom Audio Samples / Kits Drawer (persisted in IndexedDB)
         var kitRow = mk('div', 'row-between');
         var kitCount = customDrumBuffers.filter(function (b) { return !!b; }).length;
@@ -2425,6 +2543,80 @@
         });
         dmCard.appendChild(kitPanel);
         bd.appendChild(dmCard);
+
+        // Solo Tab Sequencer Card (Djence-style 6-string tab x 8 steps, independent BPM)
+        ensureSoloState();
+        var soloCard = mk('div', 'list-card');
+        var soloHdr = mk('div', 'row-between');
+        soloHdr.appendChild(mk('strong', '', es ? 'Secuenciador de Solos (Tabs)' : 'Solo Tab Sequencer'));
+        var soloActs = mk('div', 'row');
+        var bSoloPlay = mk('button', 'btn xs' + (soloPlaying ? ' active' : ' pri'), soloPlaying ? '■ Stop' : '▶ Play');
+        bSoloPlay.type = 'button';
+        bSoloPlay.addEventListener('click', function () {
+          if (soloPlaying) stopSoloPlayer(false); else startSoloPlayer();
+        });
+        var bSoloClr = mk('button', 'btn xs', es ? 'Vaciar' : 'Clear');
+        bSoloClr.type = 'button';
+        bSoloClr.addEventListener('click', function () {
+          state.soloSteps = [[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1]];
+          saveState(); renderAll();
+        });
+        soloActs.appendChild(bSoloPlay);
+        soloActs.appendChild(bSoloClr);
+        soloHdr.appendChild(soloActs);
+        soloCard.appendChild(soloHdr);
+
+        var soloBpmRow = mk('div', 'row');
+        var soloBpmLbl = mk('span', 'mut mono', 'BPM ' + state.soloBpm);
+        var soloBpmRng = document.createElement('input');
+        soloBpmRng.type = 'range'; soloBpmRng.min = '40'; soloBpmRng.max = '220';
+        soloBpmRng.value = String(state.soloBpm); soloBpmRng.style.flex = '1';
+        soloBpmRng.addEventListener('input', function () {
+          state.soloBpm = Number(soloBpmRng.value);
+          soloBpmLbl.textContent = 'BPM ' + state.soloBpm;
+          saveState();
+        });
+        soloBpmRow.appendChild(soloBpmLbl); soloBpmRow.appendChild(soloBpmRng);
+        soloCard.appendChild(soloBpmRow);
+
+        var soloWrap = mk('div', 'solo-tab-wrap');
+        var soloGrid = mk('div', 'solo-grid');
+        for (var sr = 0; sr < 6; sr++) {
+          (function (rIdx) {
+            soloGrid.appendChild(mk('span', 'solo-str-lbl', SOLO_STR_NAMES[rIdx]));
+            for (var sc = 0; sc < 8; sc++) {
+              (function (cIdx) {
+                var fVal = state.soloSteps[rIdx][cIdx];
+                var hasN = (fVal !== null && fVal !== undefined && fVal >= 0);
+                var isCur = soloPlaying && soloCursor === cIdx;
+                var cls = 'solo-cell' + (hasN ? ' has-note' : '') + (isCur ? ' cur' : '') + (cIdx % 2 === 0 ? ' beat-start' : '');
+                var cell = mk('button', cls, hasN ? String(fVal) : '');
+                cell.type = 'button';
+                cell.addEventListener('click', function () {
+                  var cur = state.soloSteps[rIdx][cIdx];
+                  var input = prompt((es ? 'Traste para cuerda ' : 'Fret for string ') + SOLO_STR_NAMES[rIdx] + ' (0-24, vacío para borrar):', cur >= 0 ? String(cur) : '');
+                  if (input === null) return;
+                  var trimmed = input.trim();
+                  if (trimmed === '') {
+                    state.soloSteps[rIdx][cIdx] = -1;
+                  } else {
+                    var num = parseInt(trimmed, 10);
+                    if (!isNaN(num) && num >= 0 && num <= 24) {
+                      state.soloSteps[rIdx][cIdx] = num;
+                      playMidiNote(SOLO_OPEN_MIDI[rIdx] + num, 0, 0.55, 0.9);
+                    }
+                  }
+                  saveState(); renderAll();
+                });
+                soloGrid.appendChild(cell);
+              })(sc);
+            }
+          })(sr);
+        }
+        soloWrap.appendChild(soloGrid);
+        soloCard.appendChild(soloWrap);
+        soloCard.appendChild(mk('div', 'mut', es ? 'Toca cualquier cuadro para escribir el traste (0–24). Tempo independiente.' : 'Tap any cell to enter fret (0–24). Independent tempo.'));
+        bd.appendChild(soloCard);
 
         // Proportional Timeline Strip
         var tlStrip = mk('div', 'timeline-strip');
