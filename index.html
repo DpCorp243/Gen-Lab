@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.4</title>
+  <title>Gen Lab — v5.6.6</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.4</span>
+          <span class="ver-pill">v5.6.6</span>
         </div>
       </div>
       <div class="top-acts">
@@ -473,7 +473,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.4 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.6 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -585,6 +585,7 @@
           seqPanels: {
             sections: true,
             live: true,
+            pads: true,
             drums: true,
             solo: true,
             timeline: true
@@ -774,7 +775,7 @@
         if (!state.seqPanels || typeof state.seqPanels !== 'object') {
           state.seqPanels = { sections: true, live: true, drums: true, solo: true, timeline: true };
         }
-        ['sections', 'live', 'drums', 'solo', 'timeline'].forEach(function (k) {
+        ['sections', 'live', 'pads', 'drums', 'solo', 'timeline'].forEach(function (k) {
           if (typeof state.seqPanels[k] !== 'boolean') state.seqPanels[k] = true;
         });
       }
@@ -2587,7 +2588,13 @@
           liveCustomPads.push({ frets: state.frets.slice(), label: det.en });
           renderAll(); toast('+ Pad ' + translateChordLabel(det.en));
         });
-        bkRow.appendChild(bkSeg); bkRow.appendChild(bAddF);
+        var bHidePads = mk('button', 'btn xs', state.seqPanels.pads ? (es ? 'Ocultar' : 'Hide') : (es ? 'Mostrar' : 'Show'));
+        bHidePads.type = 'button'; bHidePads.style.whiteSpace = 'nowrap';
+        bHidePads.addEventListener('click', function () {
+          state.seqPanels.pads = !state.seqPanels.pads;
+          saveState(); renderAll();
+        });
+        bkRow.appendChild(bkSeg); bkRow.appendChild(bAddF); bkRow.appendChild(bHidePads);
         liveCard.appendChild(bkRow);
 
         var pads = getLivePads();
@@ -2619,7 +2626,7 @@
           triggerLivePad({ frets: [-1, -1, -1, -1, -1, -1], label: 'Silencio' }, restIdx, true);
         });
         pGrid.appendChild(restBtn);
-        liveCard.appendChild(pGrid);
+        if (state.seqPanels.pads) liveCard.appendChild(pGrid);
         var livePill = mk('span', 'pill' + (liveRecActive ? ' solid rec-pulse' : ''),
           liveRecActive
             ? (liveRecInCount ? ((es ? 'Cuenta: ' : 'Count: ') + liveRecCountBeat + '/4') : ((es ? 'Compás ' : 'Bar ') + liveRecBar + ' · ' + liveRecBeat + '/4'))
@@ -2629,15 +2636,23 @@
         liveCard.removeChild(liveHdr);
         bd.appendChild(makeSubWindow('live', es ? 'Modo Maqueta en Vivo' : 'Live Tap Pads', livePill, liveCard, es));
 
-        // Playback Controls
+        // Playback Controls (single compact row: Play + 4t Count + 1x/4x/Indie)
         var playRow = mk('div', 'row');
-        var bPlay = mk('button', 'btn sm' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? (es ? '■ Detener' : '■ Stop') : (es ? '▶ Reproducir' : '▶ Play')); bPlay.type = 'button';
+        playRow.style.flexWrap = 'nowrap';
+        playRow.style.overflowX = 'auto';
+        playRow.style.webkitOverflowScrolling = 'touch';
+        playRow.style.gap = '6px';
+        var bPlay = mk('button', 'btn xs' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? (es ? '■ Detener' : '■ Stop') : (es ? '▶ Reproducir' : '▶ Play'));
+        bPlay.type = 'button'; bPlay.style.whiteSpace = 'nowrap'; bPlay.style.flex = '0 0 auto';
         bPlay.addEventListener('click', function () { if (seqPlaying) stopSequencer(); else startSequencer(); });
-        var bCnt = mk('button', 'btn sm' + (seqCountIn ? ' pri' : ''), es ? 'Cuenta 4t' : '4t Count'); bCnt.type = 'button';
+        var bCnt = mk('button', 'btn xs' + (seqCountIn ? ' pri' : ''), es ? 'Cuenta 4t' : '4t Count');
+        bCnt.type = 'button'; bCnt.style.whiteSpace = 'nowrap'; bCnt.style.flex = '0 0 auto';
         bCnt.addEventListener('click', function () { seqCountIn = !seqCountIn; renderAll(); });
         var pSeg = mk('div', 'seg seg-sq');
+        pSeg.style.flex = '0 0 auto';
         [['1x', es ? '1x Compás' : '1x Bar'], ['4x', es ? '4x Negras' : '4x'], ['indie', 'Indie']].forEach(function (it) {
-          var b = mk('button', (state.strumPattern || '1x') === it[0] ? 'active' : '', it[1]); b.type = 'button';
+          var b = mk('button', (state.strumPattern || '1x') === it[0] ? 'active' : '', it[1]);
+          b.type = 'button'; b.style.whiteSpace = 'nowrap';
           b.addEventListener('click', function () { state.strumPattern = it[0]; saveState(); renderAll(); });
           pSeg.appendChild(b);
         });
