@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.3</title>
+  <title>Gen Lab — v5.6.4</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.3</span>
+          <span class="ver-pill">v5.6.4</span>
         </div>
       </div>
       <div class="top-acts">
@@ -473,7 +473,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.3 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.4 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -2402,11 +2402,26 @@
         var isShown = !!state.seqPanels[panelKey];
         var box = mk('div', 'list-card');
         var hdr = mk('div', 'row-between');
-        hdr.appendChild(mk('strong', '', title));
+        hdr.style.flexWrap = 'nowrap';
+        var titleEl = mk('strong', '', title);
+        titleEl.style.minWidth = '0';
+        hdr.appendChild(titleEl);
         var rActs = mk('div', 'row');
-        if (extraRightBtn) rActs.appendChild(extraRightBtn);
+        rActs.style.flexWrap = 'nowrap';
+        rActs.style.flexShrink = '0';
+        rActs.style.gap = '5px';
+        if (extraRightBtn) {
+          if (extraRightBtn.nodeType === 1) {
+            extraRightBtn.style.flexWrap = 'nowrap';
+            extraRightBtn.style.gap = '5px';
+            rActs.appendChild(extraRightBtn);
+          } else if (Array.isArray(extraRightBtn)) {
+            extraRightBtn.forEach(function (el) { if (el) rActs.appendChild(el); });
+          }
+        }
         var bHide = mk('button', 'btn xs', isShown ? (es ? 'Ocultar' : 'Hide') : (es ? 'Mostrar' : 'Show'));
         bHide.type = 'button';
+        bHide.style.whiteSpace = 'nowrap';
         bHide.addEventListener('click', function () {
           state.seqPanels[panelKey] = !state.seqPanels[panelKey];
           saveState(); renderAll();
@@ -2819,12 +2834,12 @@
         var soloHdr = mk('div', 'row-between');
         soloHdr.appendChild(mk('strong', '', es ? 'Secuenciador de Solos (Tabs)' : 'Solo Tab Sequencer'));
         var soloActs = mk('div', 'row');
-        var bSoloPlay = mk('button', 'btn xs' + (soloPlaying ? ' active' : ' pri'), soloPlaying ? '■ Stop' : '▶ Play');
+        var bSoloPlay = mk('button', 'btn xs' + (soloPlaying ? ' active' : ' pri'), soloPlaying ? '■ Stop' : '▶ Play'); bSoloPlay.style.whiteSpace = 'nowrap';
         bSoloPlay.type = 'button';
         bSoloPlay.addEventListener('click', function () {
           if (soloPlaying) stopSoloPlayer(false); else startSoloPlayer();
         });
-        var bSoloClr = mk('button', 'btn xs', es ? 'Vaciar' : 'Clear');
+        var bSoloClr = mk('button', 'btn xs', es ? 'Vaciar' : 'Clear'); bSoloClr.style.whiteSpace = 'nowrap';
         bSoloClr.type = 'button';
         bSoloClr.addEventListener('click', function () {
           state.soloSteps = [[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1]];
