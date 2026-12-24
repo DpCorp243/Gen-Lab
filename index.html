@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.2</title>
+  <title>Gen Lab — v5.6.3</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.2</span>
+          <span class="ver-pill">v5.6.3</span>
         </div>
       </div>
       <div class="top-acts">
@@ -473,7 +473,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.2 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.3 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -2398,43 +2398,32 @@
       }
 
       /* 1. PROGRESIÓN Y SECUENCIADOR (WITH SAVE TO PROJECT PANEL) */
+      function makeSubWindow(panelKey, title, extraRightBtn, contentEl, es) {
+        var isShown = !!state.seqPanels[panelKey];
+        var box = mk('div', 'list-card');
+        var hdr = mk('div', 'row-between');
+        hdr.appendChild(mk('strong', '', title));
+        var rActs = mk('div', 'row');
+        if (extraRightBtn) rActs.appendChild(extraRightBtn);
+        var bHide = mk('button', 'btn xs', isShown ? (es ? 'Ocultar' : 'Hide') : (es ? 'Mostrar' : 'Show'));
+        bHide.type = 'button';
+        bHide.addEventListener('click', function () {
+          state.seqPanels[panelKey] = !state.seqPanels[panelKey];
+          saveState(); renderAll();
+        });
+        rActs.appendChild(bHide);
+        hdr.appendChild(rActs);
+        box.appendChild(hdr);
+        if (isShown && contentEl) box.appendChild(contentEl);
+        return box;
+      }
       function renderProgression(bd) {
         var es = state.uiLang === 'es';
         ensureSections();
         ensureSeqPanels();
 
-        // Compact toggle bar to collapse/hide sequencer sub-windows
-        var pnlBar = mk('div', 'sec-bar');
-        var pnlDefs = [
-          ['sections', es ? 'Secciones' : 'Sections'],
-          ['live',     es ? 'Maqueta' : 'Live Pads'],
-          ['drums',    es ? 'Batería' : 'Drums'],
-          ['solo',     es ? 'Solos' : 'Solo Tabs'],
-          ['timeline', es ? 'Línea' : 'Timeline']
-        ];
-        pnlDefs.forEach(function (pd) {
-          var isShown = !!state.seqPanels[pd[0]];
-          var chip = mk('button', 'sec-chip' + (isShown ? ' active' : ''), (isShown ? '▾ ' : '▸ ') + pd[1]);
-          chip.type = 'button';
-          chip.addEventListener('click', function () {
-            state.seqPanels[pd[0]] = !state.seqPanels[pd[0]];
-            saveState(); renderAll();
-          });
-          pnlBar.appendChild(chip);
-        });
-        bd.appendChild(pnlBar);
-        var secCard = mk('div', 'list-card');
-        var secHdr = mk('div', 'row-between');
-        secHdr.appendChild(mk('strong', '', es ? 'Secciones' : 'Sections'));
-        var bChain = mk('button', 'btn xs' + (state.playAllSections ? ' active' : ''), state.playAllSections ? (es ? 'Cadena: ON' : 'Chain: ON') : (es ? 'Solo esta' : 'Loop this'));
-        bChain.type = 'button';
-        bChain.addEventListener('click', function () {
-          state.playAllSections = !state.playAllSections;
-          saveState(); renderAll();
-        });
-        secHdr.appendChild(bChain);
-        secCard.appendChild(secHdr);
-
+        var secBody = mk('div', '');
+        secBody.style.display = 'flex'; secBody.style.flexDirection = 'column'; secBody.style.gap = '8px';
         var secBar = mk('div', 'sec-bar');
         state.sections.forEach(function (sc) {
           var isAct = (sc.id === state.activeSectionId);
@@ -2460,7 +2449,7 @@
           renderAll();
         });
         secBar.appendChild(bAddSec);
-        secCard.appendChild(secBar);
+        secBody.appendChild(secBar);
 
         var secActs = mk('div', 'row');
         var curSec = getActiveSection();
@@ -2487,8 +2476,14 @@
           renderAll();
         });
         secActs.appendChild(bRenSec); secActs.appendChild(bDupSec); secActs.appendChild(bDelSec);
-        secCard.appendChild(secActs);
-        if (state.seqPanels.sections) bd.appendChild(secCard);
+        secBody.appendChild(secActs);
+        var bChain = mk('button', 'btn xs' + (state.playAllSections ? ' active' : ''), state.playAllSections ? (es ? 'Cadena: ON' : 'Chain: ON') : (es ? 'Solo esta' : 'Loop this'));
+        bChain.type = 'button';
+        bChain.addEventListener('click', function () {
+          state.playAllSections = !state.playAllSections;
+          saveState(); renderAll();
+        });
+        bd.appendChild(makeSubWindow('sections', es ? 'Secciones' : 'Sections', bChain, secBody, es));
         var liveCard = mk('div', 'list-card');
         var liveHdr = mk('div', 'row-between');
         liveHdr.appendChild(mk('strong', '', es ? 'Modo Maqueta en Vivo' : 'Live Tap Pads'));
@@ -2610,7 +2605,14 @@
         });
         pGrid.appendChild(restBtn);
         liveCard.appendChild(pGrid);
-        if (state.seqPanels.live) bd.appendChild(liveCard);
+        var livePill = mk('span', 'pill' + (liveRecActive ? ' solid rec-pulse' : ''),
+          liveRecActive
+            ? (liveRecInCount ? ((es ? 'Cuenta: ' : 'Count: ') + liveRecCountBeat + '/4') : ((es ? 'Compás ' : 'Bar ') + liveRecBar + ' · ' + liveRecBeat + '/4'))
+            : (state.bpm + ' BPM'));
+        livePill.id = 'liveBarLbl';
+        // Remove duplicate header inside liveCard since makeSubWindow provides it
+        liveCard.removeChild(liveHdr);
+        bd.appendChild(makeSubWindow('live', es ? 'Modo Maqueta en Vivo' : 'Live Tap Pads', livePill, liveCard, es));
 
         // Playback Controls
         var playRow = mk('div', 'row');
@@ -2808,7 +2810,8 @@
           kitPanel.style.display = (kitPanel.style.display === 'none') ? 'flex' : 'none';
         });
         dmCard.appendChild(kitPanel);
-        if (state.seqPanels.drums) bd.appendChild(dmCard);
+        dmCard.removeChild(dmHdr);
+        bd.appendChild(makeSubWindow('drums', es ? 'Drum Machine (8 pasos)' : 'Drum Machine (8 steps)', dmHdrActs, dmCard, es));
 
         // Solo Tab Sequencer Card (Djence-style 6-string tab x 8 steps, independent BPM)
         ensureSoloState();
@@ -2914,7 +2917,8 @@
         soloWrap.appendChild(soloGrid);
         soloCard.appendChild(soloWrap);
         soloCard.appendChild(mk('div', 'mut', es ? 'Toca cualquier cuadro para escribir el traste (0–24). Tempo independiente.' : 'Tap any cell to enter fret (0–24). Independent tempo.'));
-        if (state.seqPanels.solo) bd.appendChild(soloCard);
+        soloCard.removeChild(soloHdr);
+        bd.appendChild(makeSubWindow('solo', es ? 'Secuenciador de Solos (Tabs)' : 'Solo Tab Sequencer', soloActs, soloCard, es));
 
         // Proportional Timeline Strip
         var tlStrip = mk('div', 'timeline-strip');
@@ -2965,7 +2969,7 @@
           blk.appendChild(pb);
           tlStrip.appendChild(blk);
         });
-        if (state.seqPanels.timeline) bd.appendChild(tlStrip);
+        bd.appendChild(makeSubWindow('timeline', es ? 'Línea de tiempo' : 'Timeline', null, tlStrip, es));
 
         // Sequencer Footer Actions + NEW "Guardar en proyecto"
         var foot = mk('div', 'row');
