@@ -881,11 +881,189 @@
         if (!state.drumPreset) state.drumPreset = 'indie';
       }
 
+      /* CUSTOM DRUM SAMPLES (INDEXEDDB + WEBAUDIO BUFFER CACHE) */
+      var customDrumBuffers = [null, null, null, null, null, null];
+      var customDrumNames = ['', '', '', '', '', ''];
+      var drumIdbReady = false;
+      var drumIdb = null;
+
+      function openDrumDb(cb) {
+        if (!window.indexedDB) { if (cb) cb(null); return; }
+        if (drumIdbReady) { if (cb) cb(drumIdb); return; }
+        try {
+          var req = indexedDB.open('gen_lab_drums_v1', 1);
+          req.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('samples')) {
+              db.createObjectStore('samples', { keyPath: 'voice' });
+            }
+          };
+          req.onsuccess = function (e) {
+            drumIdb = e.target.result;
+            drumIdbReady = true;
+            if (cb) cb(drumIdb);
+          };
+          req.onerror = function () { if (cb) cb(null); };
+        } catch (err) { if (cb) cb(null); }
+      }
+
+      function saveCustomDrumSample(voice, file, onDone) {
+        var ctx = ensureAudio();
+        if (!ctx || !file) { if (onDone) onDone(false); return; }
+        var reader = new FileReader();
+        reader.onload = function () {
+          ctx.decodeAudioData(reader.result.slice(0), function (buffer) {
+            customDrumBuffers[voice] = buffer;
+            customDrumNames[voice] = file.name || ('Sample ' + (voice + 1));
+            openDrumDb(function (db) {
+              if (db) {
+                try {
+                  var tx = db.transaction('samples', 'readwrite');
+                  tx.objectStore('samples').put({
+                    voice: voice,
+                    name: customDrumNames[voice],
+                    data: reader.result
+                  });
+                } catch (e) {}
+              }
+              if (onDone) onDone(true);
+            });
+          }, function () {
+            if (onDone) onDone(false);
+          });
+        };
+        reader.onerror = function () { if (onDone) onDone(false); };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function clearCustomDrumSample(voice, onDone) {
+        customDrumBuffers[voice] = null;
+        customDrumNames[voice] = '';
+        openDrumDb(function (db) {
+          if (db) {
+            try {
+              var tx = db.transaction('samples', 'readwrite');
+              tx.objectStore('samples').delete(voice);
+            } catch (e) {}
+          }
+          if (onDone) onDone(true);
+        });
+      }
+
+      function loadSavedDrumSamples(onDone) {
+        openDrumDb(function (db) {
+          if (!db) { if (onDone) onDone(); return; }
+          try {
+            var tx = db.transaction('samples', 'readonly');
+            var req = tx.objectStore('samples').getAll();
+            req.onsuccess = function () {
+              var rows = req.result || [];
+              var pending = rows.length;
+              if (!pending) { if (onDone) onDone(); return; }
+              var ctx = ensureAudio();
+              rows.forEach(function (row) {
+                if (typeof row.voice !== 'number' || row.voice < 0 || row.voice > 5 || !row.data || !ctx) {
+                  pending--; if (pending <= 0 && onDone) onDone();
+                  return;
+                }
+                ctx.decodeAudioData(row.data.slice(0), function (buf) {
+                  customDrumBuffers[row.voice] = buf;
+                  customDrumNames[row.voice] = row.name || ('Sample ' + (row.voice + 1));
+                  pending--; if (pending <= 0 && onDone) onDone();
+                }, function () {
+                  pending--; if (pending <= 0 && onDone) onDone();
+                });
+              });
+            };
+            req.onerror = function () { if (onDone) onDone(); };
+          } catch (e) { if (onDone) onDone(); }
+        });
+      }
+
+      /* MIC RECORDING FOR CUSTOM DRUM SAMPLES */
+      var drumRecVoice = -1;
+      var drumMediaRec = null;
+      var drumRecChunks = [];
+      var drumRecStream = null;
+      var drumRecTimer = null;
+
+      function stopDrumSampleRecord() {
+        if (drumRecTimer) { clearTimeout(drumRecTimer); drumRecTimer = null; }
+        if (drumMediaRec && drumMediaRec.state !== 'inactive') {
+          try { drumMediaRec.stop(); } catch (e) {}
+        }
+        if (drumRecStream) {
+          try { drumRecStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          drumRecStream = null;
+        }
+      }
+
+      function startDrumSampleRecord(voice, onDone) {
+        var ctx = ensureAudio();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+          if (onDone) onDone(false, 'unsupported');
+          return;
+        }
+        stopDrumSampleRecord();
+        drumRecVoice = voice;
+        drumRecChunks = [];
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          drumRecStream = stream;
+          try {
+            drumMediaRec = new MediaRecorder(stream);
+          } catch (e) {
+            stopDrumSampleRecord();
+            drumRecVoice = -1;
+            if (onDone) onDone(false, 'recorder');
+            return;
+          }
+          drumMediaRec.ondataavailable = function (ev) {
+            if (ev.data && ev.data.size > 0) drumRecChunks.push(ev.data);
+          };
+          drumMediaRec.onstop = function () {
+            var mime = (drumMediaRec && drumMediaRec.mimeType) ? drumMediaRec.mimeType : 'audio/webm';
+            var blob = new Blob(drumRecChunks, { type: mime });
+            var vIdx = drumRecVoice;
+            drumRecVoice = -1;
+            if (drumRecStream) {
+              try { drumRecStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+              drumRecStream = null;
+            }
+            if (blob.size < 100 || vIdx < 0) {
+              if (onDone) onDone(false, 'empty');
+              return;
+            }
+            var fileObj = blob;
+            try { fileObj = new File([blob], 'Mic_' + (vIdx + 1) + '.webm', { type: mime }); } catch (e) { fileObj.name = 'Mic_' + (vIdx + 1); }
+            saveCustomDrumSample(vIdx, fileObj, function (ok) {
+              if (onDone) onDone(ok, ok ? 'ok' : 'decode');
+            });
+          };
+          drumMediaRec.start();
+          renderAll();
+          drumRecTimer = setTimeout(function () {
+            stopDrumSampleRecord();
+          }, 3000);
+        }).catch(function () {
+          drumRecVoice = -1;
+          if (onDone) onDone(false, 'denied');
+        });
+      }
+
       function playDrumVoice(voice, vol) {
         var ctx = ensureAudio();
         if (!ctx) return;
         var v = Math.max(0.05, Math.min(1, (vol !== undefined ? vol : state.drumVol) / 100));
         var now = ctx.currentTime;
+        if (customDrumBuffers[voice]) {
+          var src = ctx.createBufferSource();
+          src.buffer = customDrumBuffers[voice];
+          var cg = ctx.createGain();
+          cg.gain.setValueAtTime(0.85 * v, now);
+          src.connect(cg); cg.connect(ctx.destination);
+          src.start(now);
+          return;
+        }
         if (voice === 0) {
           // Kick
           var osc = ctx.createOscillator();
@@ -1671,6 +1849,81 @@
         return Math.min(100, Math.round((hit / total) * 115));
       }
 
+      /* LIVE CHORD RECOGNIZER ("SHAZAM DE ACORDES") */
+      var liveChordLabel = '—';
+      var liveChordConf = 0;
+      var liveChordPcs = [];
+      var liveChordHold = null;
+      var liveChordHoldCount = 0;
+
+      var CHORD_DET_TEMPLATES = [
+        { suf: '7#9',  ivs: [0, 3, 4, 10] },
+        { suf: 'maj7', ivs: [0, 4, 7, 11] },
+        { suf: 'm7',   ivs: [0, 3, 7, 10] },
+        { suf: 'm7b5', ivs: [0, 3, 6, 10] },
+        { suf: '7',    ivs: [0, 4, 7, 10] },
+        { suf: 'add9', ivs: [0, 2, 4, 7] },
+        { suf: 'sus2', ivs: [0, 2, 7] },
+        { suf: 'sus4', ivs: [0, 5, 7] },
+        { suf: 'dim',  ivs: [0, 3, 6] },
+        { suf: 'aug',  ivs: [0, 4, 8] },
+        { suf: 'm',    ivs: [0, 3, 7] },
+        { suf: '',     ivs: [0, 4, 7] },
+        { suf: '5',    ivs: [0, 7] }
+      ];
+
+      function detectChordFromSpectrum(freqBins, sampleRate) {
+        var chroma = [0,0,0,0,0,0,0,0,0,0,0,0];
+        var binHz = sampleRate / (freqBins.length * 2);
+        for (var i = 2; i < freqBins.length; i++) {
+          var hz = i * binHz;
+          if (hz < 70 || hz > 1400) continue;
+          var mag = freqBins[i] / 255;
+          if (mag < 0.12) continue;
+          var midi = Math.round(69 + 12 * Math.log(hz / 440) / Math.LN2);
+          chroma[((midi % 12) + 12) % 12] += mag * mag;
+        }
+        var sumAll = 0;
+        for (var s = 0; s < 12; s++) sumAll += chroma[s];
+        if (sumAll < 0.25) return null;
+
+        var active = [];
+        for (var p = 0; p < 12; p++) {
+          if (chroma[p] / sumAll >= 0.08) active.push(p);
+        }
+        if (active.length < 2) return null;
+
+        var best = null, bestScore = -999;
+        for (var r = 0; r < active.length; r++) {
+          var root = active[r];
+          var rootEnergy = chroma[root] / sumAll;
+          for (var t = 0; t < CHORD_DET_TEMPLATES.length; t++) {
+            var tpl = CHORD_DET_TEMPLATES[t];
+            var hitE = 0, missE = 0;
+            for (var k = 0; k < 12; k++) {
+              var rel = (k - root + 12) % 12;
+              var inTpl = tpl.ivs.indexOf(rel) !== -1;
+              if (inTpl) hitE += chroma[k];
+              else if (chroma[k] / sumAll > 0.06) missE += chroma[k];
+            }
+            var cov = hitE / sumAll;
+            var score = cov * 10 - (missE / sumAll) * 6 + rootEnergy * 3 + (tpl.ivs.length >= 3 ? 0.6 : 0);
+            if (score > bestScore) {
+              bestScore = score;
+              best = { root: root, suf: tpl.suf, conf: Math.min(99, Math.max(35, Math.round(cov * 110))) };
+            }
+          }
+        }
+        if (!best) return null;
+        return {
+          labelEn: pcName(best.root, 'en') + best.suf,
+          root: best.root,
+          suf: best.suf,
+          conf: best.conf,
+          pcs: active
+        };
+      }
+
       function micLoop() {
         if (!micActive || !micAnalyser || !audioCtx) return;
         var timeBuf = new Float32Array(micAnalyser.fftSize);
@@ -1711,6 +1964,22 @@
               tb.textContent = tunerInTune ? (state.uiLang === 'es' ? 'Afinado ✓' : 'In tune ✓') : (tunerCents < 0 ? '♭' : '♯');
               tb.className = 'pill' + (tunerInTune ? ' solid' : '');
             }
+          }
+        } else if (micTab === 'chord') {
+          var cBins = new Uint8Array(micAnalyser.frequencyBinCount);
+          micAnalyser.getByteFrequencyData(cBins);
+          var detC = detectChordFromSpectrum(cBins, audioCtx.sampleRate);
+          if (detC) {
+            if (liveChordHold === detC.labelEn) liveChordHoldCount++;
+            else { liveChordHold = detC.labelEn; liveChordHoldCount = 1; }
+            if (liveChordHoldCount >= 3) {
+              liveChordLabel = detC.labelEn;
+              liveChordConf = detC.conf;
+              liveChordPcs = detC.pcs;
+            }
+            var clEl = $('liveChordLabelEl'); if (clEl) clEl.textContent = translateChordLabel(liveChordLabel);
+            var ccEl = $('liveChordConfEl'); if (ccEl) ccEl.textContent = liveChordConf + '% · ' + liveChordPcs.map(function (p) { return pcName(p); }).join(' ');
+            var cfEl = $('liveChordFill'); if (cfEl) cfEl.style.width = liveChordConf + '%';
           }
         } else if (micTab === 'practice' && state.progression.length && !pracFinished) {
           var freqBins = new Uint8Array(micAnalyser.frequencyBinCount);
@@ -2069,6 +2338,92 @@
         });
         dmVolRow.appendChild(dmVolLbl); dmVolRow.appendChild(dmVolRng);
         dmCard.appendChild(dmVolRow);
+
+        // Custom Audio Samples / Kits Drawer (persisted in IndexedDB)
+        var kitRow = mk('div', 'row-between');
+        var kitCount = customDrumBuffers.filter(function (b) { return !!b; }).length;
+        kitRow.appendChild(mk('span', 'mut', es ? ('Librería / Audios (' + kitCount + '/6)') : ('Custom Kit (' + kitCount + '/6)')));
+        var bKitToggle = mk('button', 'btn xs', es ? 'Cargar audios' : 'Load audios');
+        bKitToggle.type = 'button';
+        kitRow.appendChild(bKitToggle);
+        dmCard.appendChild(kitRow);
+
+        var kitPanel = mk('div', 'list-card');
+        kitPanel.style.display = 'none';
+        var kitFileInput = document.createElement('input');
+        kitFileInput.type = 'file';
+        kitFileInput.accept = 'audio/*';
+        kitFileInput.style.display = 'none';
+        var pendingVoice = 0;
+        kitFileInput.addEventListener('change', function () {
+          var f = kitFileInput.files && kitFileInput.files[0];
+          if (!f) return;
+          saveCustomDrumSample(pendingVoice, f, function (ok) {
+            kitFileInput.value = '';
+            if (ok) {
+              toast((es ? 'Audio cargado en ' : 'Loaded to ') + dmNames[pendingVoice] + ' ✓');
+              renderAll();
+            } else {
+              toast(es ? 'No se pudo leer el audio' : 'Could not decode audio');
+            }
+          });
+        });
+        kitPanel.appendChild(kitFileInput);
+
+        for (var kv = 0; kv < 6; kv++) {
+          (function (vIdx) {
+            var kr = mk('div', 'row-between');
+            var info = dmNames[vIdx] ? (dmNames[vIdx]) : (es ? 'Sintetizador por defecto' : 'Default synth');
+            kr.appendChild(mk('span', 'mut mono', dmNames[vIdx] ? (dmNames[vIdx].slice(0, 14)) : (dmNames[vIdx] || (dmNames[vIdx] === '' ? (es ? 'Sintetizador' : 'Synth') : ''))));
+            var kActs = mk('div', 'row');
+            var isRecThis = (drumRecVoice === vIdx);
+            var bRec = mk('button', 'btn xs' + (isRecThis ? ' active rec-pulse' : ''), isRecThis ? (es ? '■ Parar' : '■ Stop') : (es ? '● Grabar' : '● Rec'));
+            bRec.type = 'button';
+            bRec.addEventListener('click', function () {
+              if (drumRecVoice === vIdx) {
+                stopDrumSampleRecord();
+                return;
+              }
+              startDrumSampleRecord(vIdx, function (ok, reason) {
+                if (ok) {
+                  toast((es ? 'Grabado en ' : 'Recorded to ') + dmNames[vIdx] + ' ✓');
+                } else if (reason === 'denied') {
+                  toast(es ? 'Permiso de micrófono denegado' : 'Mic permission denied');
+                } else if (reason === 'unsupported') {
+                  toast(es ? 'Tu navegador no permite grabar audio' : 'Recording not supported');
+                } else {
+                  toast(es ? 'No se pudo grabar el audio' : 'Could not record audio');
+                }
+                renderAll();
+              });
+            });
+            kActs.appendChild(bRec);
+            var bUp = mk('button', 'btn xs pri', es ? 'Subir' : 'Upload');
+            bUp.type = 'button';
+            bUp.addEventListener('click', function () {
+              pendingVoice = vIdx;
+              kitFileInput.click();
+            });
+            kActs.appendChild(bUp);
+            if (customDrumBuffers[vIdx]) {
+              var bRm = mk('button', 'btn xs', '✕');
+              bRm.type = 'button';
+              bRm.addEventListener('click', function () {
+                clearCustomDrumSample(vIdx, function () {
+                  toast(es ? 'Audio quitado' : 'Sample removed');
+                  renderAll();
+                });
+              });
+              kActs.appendChild(bRm);
+            }
+            kr.appendChild(kActs);
+            kitPanel.appendChild(kr);
+          })(kv);
+        }
+        bKitToggle.addEventListener('click', function () {
+          kitPanel.style.display = (kitPanel.style.display === 'none') ? 'flex' : 'none';
+        });
+        dmCard.appendChild(kitPanel);
         bd.appendChild(dmCard);
 
         // Proportional Timeline Strip
@@ -2501,11 +2856,13 @@
       function renderMic(bd) {
         var es = state.uiLang === 'es';
         var tabs = mk('div', 'seg seg-sq');
-        var bT1 = mk('button', micTab === 'tuner' ? 'active' : '', es ? 'Afinador Cromático' : 'Chromatic Tuner'); bT1.type = 'button';
-        var bT2 = mk('button', micTab === 'practice' ? 'active' : '', es ? 'Práctica Guiada' : 'Guided Practice'); bT2.type = 'button';
+        var bT1 = mk('button', micTab === 'tuner' ? 'active' : '', es ? 'Afinador' : 'Tuner'); bT1.type = 'button';
+        var bT2 = mk('button', micTab === 'chord' ? 'active' : '', es ? 'Detector' : 'Chord ID'); bT2.type = 'button';
+        var bT3 = mk('button', micTab === 'practice' ? 'active' : '', es ? 'Práctica' : 'Practice'); bT3.type = 'button';
         bT1.addEventListener('click', function () { micTab = 'tuner'; renderAll(); });
-        bT2.addEventListener('click', function () { micTab = 'practice'; renderAll(); });
-        tabs.appendChild(bT1); tabs.appendChild(bT2);
+        bT2.addEventListener('click', function () { micTab = 'chord'; renderAll(); });
+        bT3.addEventListener('click', function () { micTab = 'practice'; renderAll(); });
+        tabs.appendChild(bT1); tabs.appendChild(bT2); tabs.appendChild(bT3);
         bd.appendChild(tabs);
 
         var ctrlRow = mk('div', 'row-between');
@@ -2563,6 +2920,48 @@
             refRow.appendChild(rb);
           });
           bd.appendChild(refRow);
+        } else if (micTab === 'chord') {
+          var cCard = mk('div', 'list-card');
+          var cTop = mk('div', 'row-between');
+          cTop.appendChild(mk('span', 'mut', es ? 'Escucha en vivo (tipo Shazam)' : 'Live chord ID'));
+          var cConf = mk('span', 'pill', liveChordConf ? (liveChordConf + '%') : '—');
+          cConf.id = 'liveChordConfEl';
+          cTop.appendChild(cConf);
+          cCard.appendChild(cTop);
+
+          var cBig = mk('div', 'tuner-note', translateChordLabel(liveChordLabel));
+          cBig.id = 'liveChordLabelEl';
+          cCard.appendChild(cBig);
+
+          var cNotes = mk('div', 'mut mono', liveChordPcs.length ? liveChordPcs.map(function (p) { return pcName(p); }).join(' · ') : (es ? 'Toca un acorde cerca del mic' : 'Play a chord near the mic'));
+          cNotes.style.textAlign = 'center';
+          cCard.appendChild(cNotes);
+
+          var cTrk = mk('div', 'vu-track');
+          var cFill = mk('div', 'vu-fill'); cFill.id = 'liveChordFill'; cFill.style.width = liveChordConf + '%';
+          cTrk.appendChild(cFill); cCard.appendChild(cTrk);
+
+          var cActs = mk('div', 'grid-2');
+          var bAddC = mk('button', 'btn sm pri', es ? '+ A secuencia' : '+ To sequence');
+          bAddC.type = 'button';
+          bAddC.addEventListener('click', function () {
+            if (liveChordLabel === '—') { toast(es ? 'Aún no detecta acorde' : 'No chord detected yet'); return; }
+            var rootM = liveChordLabel.match(/^([A-G][#b]?)(.*)$/);
+            var rIdx = rootM ? NOTES_SHARP.indexOf(rootM[1]) : 0;
+            if (rIdx < 0) rIdx = 0;
+            var qual = (rootM && rootM[2]) ? rootM[2] : 'maj';
+            state.progression.push({ frets: buildMovableVoicing(rIdx, qual), label: liveChordLabel, beats: 4, isRest: false });
+            saveState(); renderAll(); toast('+ ' + translateChordLabel(liveChordLabel));
+          });
+          var bClrC = mk('button', 'btn sm', es ? 'Limpiar' : 'Clear');
+          bClrC.type = 'button';
+          bClrC.addEventListener('click', function () {
+            liveChordLabel = '—'; liveChordConf = 0; liveChordPcs = []; liveChordHold = null; liveChordHoldCount = 0;
+            renderAll();
+          });
+          cActs.appendChild(bAddC); cActs.appendChild(bClrC);
+          cCard.appendChild(cActs);
+          bd.appendChild(cCard);
         } else {
           if (!state.progression.length) {
             bd.appendChild(mk('div', 'mut', es ? 'Agrega acordes en Progresión para practicar.' : 'Add chords in Progression to practice.'));
@@ -3144,6 +3543,7 @@
         loadState();
         bindEvents();
         renderAll();
+        loadSavedDrumSamples(function () { renderAll(); });
       };
     })();
   </script>
