@@ -273,6 +273,28 @@
       background: #ffffff; transition: width 80ms linear;
     }
 
+    /* Drum Machine */
+    .dm-grid {
+      display: grid;
+      grid-template-columns: 44px repeat(8, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+    .dm-row-lbl {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      color: var(--mut); text-align: left; white-space: nowrap;
+    }
+    .dm-step {
+      height: 28px; border-radius: 7px;
+      background: #141414; border: 1px solid var(--border);
+      cursor: pointer; transition: background 80ms, border-color 80ms, transform 60ms;
+      padding: 0;
+    }
+    .dm-step:active { transform: scale(0.92); }
+    .dm-step.on { background: #ffffff; border-color: #ffffff; }
+    .dm-step.cur { box-shadow: 0 0 0 2px #f59e0b; border-color: #f59e0b; }
+    .dm-step.beat-start { border-color: var(--border-hi); }
+
     /* Tuner & Practice */
     .tuner-note { font-family: var(--serif); font-size: 46px; font-weight: 700; text-align: center; line-height: 1; }
     .gauge-track {
@@ -489,6 +511,14 @@
           harmFlavor: 'basic',
           harmSelDeg: 0,
           strumPattern: '1x',
+          drumOn: false,
+          drumVol: 70,
+          drumPreset: 'indie',
+          drumSteps: [
+            [1, 0, 0, 0, 1, 0, 1, 0], // Kick
+            [0, 0, 1, 0, 0, 0, 1, 0], // Snare
+            [1, 1, 1, 1, 1, 1, 1, 1]  // Hi-hat
+          ],
           progression: [],
           activeProjectId: null,
           projects: [],
@@ -796,6 +826,109 @@
         osc.start(now); osc.stop(now + 0.05);
       }
 
+      /* DRUM MACHINE SYNTH (WEB AUDIO API) */
+      var DRUM_PRESETS = {
+        indie: [
+          [1, 0, 0, 0, 1, 0, 1, 0],
+          [0, 0, 1, 0, 0, 0, 1, 0],
+          [1, 1, 1, 1, 1, 1, 1, 1]
+        ],
+        rock: [
+          [1, 0, 0, 0, 1, 0, 0, 0],
+          [0, 0, 1, 0, 0, 0, 1, 0],
+          [1, 0, 1, 0, 1, 0, 1, 0]
+        ],
+        lofi: [
+          [1, 0, 0, 1, 0, 0, 1, 0],
+          [0, 0, 1, 0, 0, 0, 1, 1],
+          [1, 0, 1, 1, 1, 0, 1, 0]
+        ],
+        bossa: [
+          [1, 0, 0, 1, 1, 0, 0, 1],
+          [0, 1, 0, 0, 1, 0, 1, 0],
+          [1, 1, 1, 1, 1, 1, 1, 1]
+        ]
+      };
+      var drumStepCursor = -1;
+      var drumEighthCount = 0;
+
+      function ensureDrumState() {
+        if (!Array.isArray(state.drumSteps) || state.drumSteps.length !== 3) {
+          state.drumSteps = DRUM_PRESETS.indie.map(function (r) { return r.slice(); });
+        }
+        if (typeof state.drumOn !== 'boolean') state.drumOn = false;
+        if (typeof state.drumVol !== 'number') state.drumVol = 70;
+        if (!state.drumPreset) state.drumPreset = 'indie';
+      }
+
+      function playDrumVoice(voice, vol) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        var v = Math.max(0.05, Math.min(1, (vol !== undefined ? vol : state.drumVol) / 100));
+        var now = ctx.currentTime;
+        if (voice === 0) {
+          // Kick
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          g.gain.setValueAtTime(0.45 * v, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.24);
+        } else if (voice === 1) {
+          // Snare (noise + body)
+          var len = Math.floor(ctx.sampleRate * 0.14);
+          var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          var data = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          var noise = ctx.createBufferSource();
+          noise.buffer = buf;
+          var bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.setValueAtTime(1800, now); bp.Q.value = 0.8;
+          var ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.28 * v, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+          noise.start(now);
+          var sOsc = ctx.createOscillator();
+          var sg = ctx.createGain();
+          sOsc.type = 'triangle';
+          sOsc.frequency.setValueAtTime(190, now);
+          sOsc.frequency.exponentialRampToValueAtTime(100, now + 0.08);
+          sg.gain.setValueAtTime(0.18 * v, now);
+          sg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          sOsc.connect(sg); sg.connect(ctx.destination);
+          sOsc.start(now); sOsc.stop(now + 0.1);
+        } else {
+          // Hi-hat (crisp highpass noise)
+          var hLen = Math.floor(ctx.sampleRate * 0.055);
+          var hBuf = ctx.createBuffer(1, hLen, ctx.sampleRate);
+          var hData = hBuf.getChannelData(0);
+          for (var j = 0; j < hLen; j++) hData[j] = Math.random() * 2 - 1;
+          var hNoise = ctx.createBufferSource();
+          hNoise.buffer = hBuf;
+          var hp = ctx.createBiquadFilter();
+          hp.type = 'highpass'; hp.frequency.setValueAtTime(7000, now);
+          var hg = ctx.createGain();
+          hg.gain.setValueAtTime(0.14 * v, now);
+          hg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          hNoise.connect(hp); hp.connect(hg); hg.connect(ctx.destination);
+          hNoise.start(now);
+        }
+      }
+
+      function triggerDrumStep(stepIdx) {
+        ensureDrumState();
+        if (!state.drumOn) return;
+        for (var v = 0; v < 3; v++) {
+          if (state.drumSteps[v] && state.drumSteps[v][stepIdx]) {
+            playDrumVoice(v, state.drumVol);
+          }
+        }
+      }
+
       /* =====================================================================
          SVG RENDERERS: MAIN FRETBOARD & MINI CHORD DIAGRAMS
          ===================================================================== */
@@ -1049,11 +1182,14 @@
         var EXTENDED_Q = ['maj7', 'm7',   'm7',   'maj7', 'add9', 'm7',   'm7b5'];
         var SUS_Q      = ['sus2', 'sus4', 'sus2', 'add9', 'sus4', 'sus2', 'sus4'];
         var POWER_Q    = ['5',    '5',    '5',    '5',    '5',    '5',    '5'];
+        // Coherent functional mix: warm I/IV maj7, soft ii/vi m7, airy iii sus2, classic V7, clear vii° dim
+        var MIX_Q      = ['maj7', 'm7',   'sus2', 'maj7', '7',    'm7',   'dim'];
         var table = BASIC_Q;
         if (flavor === 'seventh') table = SEVENTH_Q;
         else if (flavor === 'extended' || flavor === 'indie') table = EXTENDED_Q;
         else if (flavor === 'sus') table = SUS_Q;
         else if (flavor === 'power') table = POWER_Q;
+        else if (flavor === 'mix') table = MIX_Q;
         var q = table[degIdx];
         var rPc = (keyPc + SCALE[degIdx]) % 12;
         var suf = q === 'maj' ? '' : q;
@@ -1300,7 +1436,7 @@
       }
 
       function stopSequencer() {
-        seqPlaying = false; seqInCount = false; seqStepIdx = -1; seqQuarterInStep = 0; seqCountBeat = 0;
+        seqPlaying = false; seqInCount = false; seqStepIdx = -1; seqQuarterInStep = 0; seqCountBeat = 0; drumStepCursor = -1; drumEighthCount = 0;
         if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; }
         renderAll();
       }
@@ -1326,6 +1462,11 @@
         var pat = state.strumPattern || '1x';
 
         if (isOnBeat && seqMetro) playClick(seqQuarterInStep === 0);
+        if (seqQuarterInStep % 2 === 0 && state.drumOn) {
+          drumStepCursor = drumEighthCount % 8;
+          triggerDrumStep(drumStepCursor);
+          drumEighthCount++;
+        }
         if (!isRest) {
           if (pat === '1x') {
             if (seqQuarterInStep === 0) playChord(item.frets, 1.0, false);
@@ -1359,6 +1500,7 @@
         seqPlaying = true;
         if (seqCountIn) { seqInCount = true; seqCountBeat = 0; seqStepIdx = -1; seqQuarterInStep = 0; }
         else { seqInCount = false; seqStepIdx = 0; seqQuarterInStep = 0; }
+        drumStepCursor = -1; drumEighthCount = 0;
         scheduleSeqTick();
       }
 
@@ -1751,6 +1893,80 @@
         playRow.appendChild(bPlay); playRow.appendChild(bCnt); playRow.appendChild(pSeg);
         bd.appendChild(playRow);
 
+        // Drum Machine Card (8-step x 3 voices synced to BPM & Sequencer)
+        ensureDrumState();
+        var dmCard = mk('div', 'list-card');
+        var dmHdr = mk('div', 'row-between');
+        dmHdr.appendChild(mk('strong', '', es ? 'Drum Machine (8 pasos)' : 'Drum Machine (8 steps)'));
+        var bDmOn = mk('button', 'btn xs' + (state.drumOn ? ' active' : ''), state.drumOn ? 'ON' : 'OFF');
+        bDmOn.type = 'button';
+        bDmOn.addEventListener('click', function () {
+          state.drumOn = !state.drumOn;
+          if (state.drumOn) ensureAudio();
+          saveState(); renderAll();
+        });
+        dmHdr.appendChild(bDmOn);
+        dmCard.appendChild(dmHdr);
+
+        var dmPresRow = mk('div', 'row');
+        [['indie', 'Indie'], ['rock', 'Rock'], ['lofi', 'Lo-Fi'], ['bossa', 'Bossa']].forEach(function (pr) {
+          var pb = mk('button', 'btn xs' + (state.drumPreset === pr[0] ? ' active' : ''), pr[1]);
+          pb.type = 'button';
+          pb.addEventListener('click', function () {
+            state.drumPreset = pr[0];
+            state.drumSteps = DRUM_PRESETS[pr[0]].map(function (r) { return r.slice(); });
+            saveState(); renderAll();
+          });
+          dmPresRow.appendChild(pb);
+        });
+        var bDmClr = mk('button', 'btn xs', es ? 'Vaciar' : 'Clear'); bDmClr.type = 'button';
+        bDmClr.addEventListener('click', function () {
+          state.drumSteps = [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]];
+          saveState(); renderAll();
+        });
+        dmPresRow.appendChild(bDmClr);
+        dmCard.appendChild(dmPresRow);
+
+        var dmGrid = mk('div', 'dm-grid');
+        var dmNames = ['Kick', 'Snare', 'Hat'];
+        for (var dv = 0; dv < 3; dv++) {
+          (function (vIdx) {
+            var lbl = mk('span', 'dm-row-lbl', dmNames[vIdx]);
+            lbl.style.cursor = 'pointer';
+            lbl.addEventListener('click', function () { playDrumVoice(vIdx, state.drumVol); });
+            dmGrid.appendChild(lbl);
+            for (var ds = 0; ds < 8; ds++) {
+              (function (sIdx) {
+                var isOn = !!state.drumSteps[vIdx][sIdx];
+                var isCur = seqPlaying && !seqInCount && state.drumOn && drumStepCursor === sIdx;
+                var cls = 'dm-step' + (isOn ? ' on' : '') + (isCur ? ' cur' : '') + (sIdx % 2 === 0 ? ' beat-start' : '');
+                var sb = mk('button', cls, ''); sb.type = 'button';
+                sb.addEventListener('click', function () {
+                  state.drumSteps[vIdx][sIdx] = state.drumSteps[vIdx][sIdx] ? 0 : 1;
+                  if (state.drumSteps[vIdx][sIdx]) playDrumVoice(vIdx, state.drumVol);
+                  saveState(); renderAll();
+                });
+                dmGrid.appendChild(sb);
+              })(ds);
+            }
+          })(dv);
+        }
+        dmCard.appendChild(dmGrid);
+
+        var dmVolRow = mk('div', 'row');
+        var dmVolLbl = mk('span', 'mut mono', (es ? 'Vol ' : 'Vol ') + state.drumVol + '%');
+        var dmVolRng = document.createElement('input');
+        dmVolRng.type = 'range'; dmVolRng.min = '0'; dmVolRng.max = '100';
+        dmVolRng.value = String(state.drumVol); dmVolRng.style.flex = '1';
+        dmVolRng.addEventListener('input', function () {
+          state.drumVol = Number(dmVolRng.value);
+          dmVolLbl.textContent = 'Vol ' + state.drumVol + '%';
+          saveState();
+        });
+        dmVolRow.appendChild(dmVolLbl); dmVolRow.appendChild(dmVolRng);
+        dmCard.appendChild(dmVolRow);
+        bd.appendChild(dmCard);
+
         // Proportional Timeline Strip
         var tlStrip = mk('div', 'timeline-strip');
         var durCycle = [0.5, 1, 2, 4, 8];
@@ -1944,7 +2160,8 @@
             ['seventh',  es ? 'Séptimas' : 'Sevenths'],
             ['extended', es ? 'Extendidos' : 'Extended'],
             ['sus',      es ? 'Suspendidos' : 'Suspended'],
-            ['power',    'Power (5)']
+            ['power',    'Power (5)'],
+            ['mix',      es ? 'Mix' : 'Mix']
           ];
           FLAVORS.forEach(function (fl) {
             var fb = mk('button', 'btn xs' + (state.harmFlavor === fl[0] ? ' active' : ''), fl[1]);
