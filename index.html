@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.8</title>
+  <title>Gen Lab — v5.6.11</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.8</span>
+          <span class="ver-pill">v5.6.11</span>
         </div>
       </div>
       <div class="top-acts">
@@ -448,6 +448,15 @@
         <button type="button" class="btn sm" id="btnFretUp">▲ +1 traste</button>
       </div>
 
+      <div class="row-between" style="background:#0a0a0a;border:1px solid var(--border);border-radius:11px;padding:6px 10px;">
+        <span class="mut mono" id="capoMainLbl">Capo 0 (Estándar)</span>
+        <div class="row" style="flex-wrap:nowrap;gap:5px;">
+          <button type="button" class="btn xs" id="btnCapoDown">−</button>
+          <button type="button" class="btn xs" id="btnCapoReset">0</button>
+          <button type="button" class="btn xs" id="btnCapoUp">+</button>
+        </div>
+      </div>
+
       <div class="board-wrap">
         <div class="board-box" id="boardBox"></div>
         <div class="neck-slider" id="neckSlider" title="Arrastra para mover trastes">
@@ -473,7 +482,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.8 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.11 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -534,6 +543,7 @@
           uiLang: 'es',
           frets: [null, null, null, null, null, null],
           baseFret: 1,
+          capo: 0,
           notation: 'en',
           showFretString: false,
           enharmonic: 'auto',
@@ -857,10 +867,11 @@
       }
 
       function detectChord(frets) {
+        var capoOff = Number(state.capo) || 0;
         var midis = [];
         for (var s = 0; s < 6; s++) {
           var f = frets[s];
-          if (f !== null && f !== undefined && f >= 0) midis.push(OPEN_MIDI[s] + f);
+          if (f !== null && f !== undefined && f >= 0) midis.push(OPEN_MIDI[s] + f + capoOff);
         }
         if (!midis.length) return { en: '—', es: '—', root: -1, sub: '' };
         midis.sort(function (a, b) { return a - b; });
@@ -987,10 +998,11 @@
       function playChord(frets, vel, upStrum) {
         var ctx = ensureAudio();
         if (!ctx) return;
+        var capoOff = Number(state.capo) || 0;
         var notes = [];
         for (var s = 0; s < 6; s++) {
           var f = frets[s];
-          if (f !== null && f !== undefined && f >= 0) notes.push(OPEN_MIDI[s] + f);
+          if (f !== null && f !== undefined && f >= 0) notes.push(OPEN_MIDI[s] + f + capoOff);
         }
         if (!notes.length) return;
         if (upStrum) notes.reverse();
@@ -1568,7 +1580,7 @@
             gTop.addEventListener('click', function () {
               pushUndo();
               state.frets[strIdx] = (state.frets[strIdx] === 0) ? -1 : 0;
-              if (state.soundOnTap && state.frets[strIdx] === 0) playMidiNote(OPEN_MIDI[strIdx], 0, 0.9, 0.85);
+              if (state.soundOnTap && state.frets[strIdx] === 0) playMidiNote(OPEN_MIDI[strIdx] + (Number(state.capo) || 0), 0, 0.9, 0.85);
               saveState(); renderAll();
             });
             svg.appendChild(gTop);
@@ -1632,14 +1644,14 @@
               hit.addEventListener('click', function () {
                 pushUndo();
                 state.frets[strIdx] = isOn ? null : absFret;
-                if (state.soundOnTap && !isOn) playMidiNote(OPEN_MIDI[strIdx] + absFret, 0, 0.9, 0.85);
+                if (state.soundOnTap && !isOn) playMidiNote(OPEN_MIDI[strIdx] + absFret + (Number(state.capo) || 0), 0, 0.9, 0.85);
                 saveState(); renderAll();
               });
               svg.appendChild(hit);
 
               if (isOn) {
                 svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 12.5, fill: '#ffffff', style: 'pointer-events:none;' }));
-                var midi = OPEN_MIDI[strIdx] + absFret;
+                var midi = OPEN_MIDI[strIdx] + absFret + (Number(state.capo) || 0);
                 var lbl = state.displayMode === 'intervals' && det.root >= 0
                   ? INTERVALS[(midi % 12 - det.root + 12) % 12]
                   : pcName(midi % 12);
@@ -1700,6 +1712,14 @@
           if (qual === '5')     return [-1, b, b + 2, b + 2, -1, -1];
           if (qual === 'm7b5')  return [-1, b, b + 1, b, b + 1, -1];
           if (qual === 'dim')   return [-1, b, b + 1, b + 2, b + 1, -1];
+          if (qual === 'madd9') return [-1, b, b + 2, b + 2, b + 1, b + 2];
+          if (qual === 'maj9')  return [-1, b, b + 2, b + 1, b + 2, b + 2];
+          if (qual === 'm9')    return [-1, b, b + 2, b, b + 1, b + 2];
+          if (qual === '6')     return [-1, b, b + 2, b + 2, b + 2, b + 2];
+          if (qual === 'm6')    return [-1, b, b + 2, b + 2, b + 1, b + 2];
+          if (qual === 'aug')   return [-1, b, b + 3, b + 2, b + 2, b + 1];
+          if (qual === '7b5')   return [-1, b, b + 2, b, b + 1, -1];
+          if (qual === '7sus4') return [-1, b, b + 2, b, b + 3, b];
         } else {
           if (qual === 'maj')   return [b, b + 2, b + 2, b + 1, b, b];
           if (qual === 'm')     return [b, b + 2, b + 2, b, b, b];
@@ -1713,6 +1733,14 @@
           if (qual === '5')     return [b, b + 2, b + 2, -1, -1, -1];
           if (qual === 'm7b5')  return [b, -1, b, b, Math.max(0, b - 1), -1];
           if (qual === 'dim')   return [b, -1, b + 1, b + 2, b + 1, -1];
+          if (qual === 'madd9') return [b, b + 2, b + 2, b, b, b + 2];
+          if (qual === 'maj9')  return [b, -1, b + 1, b + 1, b, b + 2];
+          if (qual === 'm9')    return [b, b + 2, b, b, b, b + 2];
+          if (qual === '6')     return [b, b + 2, b + 2, b + 1, b + 2, b];
+          if (qual === 'm6')    return [b, b + 2, b + 2, b, b + 2, b];
+          if (qual === 'aug')   return [b, b + 3, b + 3, b + 2, b + 1, b + 1];
+          if (qual === '7b5')   return [b, -1, b, b + 1, b - 1, -1];
+          if (qual === '7sus4') return [b, b + 2, b, b + 2, b, b];
         }
         return [b, b + 2, b + 2, b + 1, b, b];
       }
@@ -2129,7 +2157,7 @@
         for (var s = 0; s < 6; s++) {
           var f = targetFrets[s];
           if (f !== null && f !== undefined && f >= 0) {
-            var p = (OPEN_MIDI[s] + f) % 12;
+            var p = (OPEN_MIDI[s] + f + (Number(state.capo) || 0)) % 12;
             if (targetPcs.indexOf(p) === -1) targetPcs.push(p);
           }
         }
@@ -3224,29 +3252,42 @@
       function getAllVoicingsForRoot(rootPc) {
         var list = [];
         var quals = [
-          { q: 'maj',  suf: '',     cat: 'maj' },
-          { q: 'm',    suf: 'm',    cat: 'min' },
-          { q: 'maj7', suf: 'maj7', cat: 'maj7' },
-          { q: 'm7',   suf: 'm7',   cat: 'm7' },
-          { q: '7',    suf: '7',    cat: '7' },
-          { q: '7#9',  suf: '7#9',  cat: null },
-          { q: 'sus2', suf: 'sus2', cat: null },
-          { q: 'sus4', suf: 'sus4', cat: null },
-          { q: 'add9', suf: 'add9', cat: null },
-          { q: '5',    suf: '5',    cat: null }
+          { q: 'maj',   suf: '',      cat: 'maj' },
+          { q: 'm',     suf: 'm',     cat: 'min' },
+          { q: 'maj7',  suf: 'maj7',  cat: 'maj7' },
+          { q: 'm7',    suf: 'm7',    cat: 'm7' },
+          { q: '7',     suf: '7',     cat: '7' },
+          { q: '7#9',   suf: '7#9',   cat: null },
+          { q: 'add9',  suf: 'add9',  cat: null },
+          { q: 'madd9', suf: 'madd9', cat: null },
+          { q: 'maj9',  suf: 'maj9',  cat: null },
+          { q: 'm9',    suf: 'm9',    cat: null },
+          { q: '6',     suf: '6',     cat: null },
+          { q: 'm6',    suf: 'm6',    cat: null },
+          { q: 'sus2',  suf: 'sus2',  cat: null },
+          { q: 'sus4',  suf: 'sus4',  cat: null },
+          { q: '7sus4', suf: '7sus4', cat: null },
+          { q: 'aug',   suf: 'aug',   cat: null },
+          { q: 'dim',   suf: 'dim',   cat: null },
+          { q: 'm7b5',  suf: 'm7b5',  cat: null },
+          { q: '7b5',   suf: '7b5',   cat: null },
+          { q: '5',     suf: '5',     cat: null }
         ];
+        var rootNames = [NOTES_SHARP[rootPc]];
+        if (NOTES_FLAT[rootPc] !== NOTES_SHARP[rootPc]) rootNames.push(NOTES_FLAT[rootPc]);
         quals.forEach(function (qd) {
-          var lbl = pcName(rootPc, 'en') + qd.suf;
-          // 1. Open voicing if available
-          if (qd.cat && OPEN_CHORDS[qd.cat]) {
-            OPEN_CHORDS[qd.cat].forEach(function (oc) {
-              if (oc.label === lbl) {
-                list.push({ title: lbl, kind: 'Abierto', frets: oc.frets.slice() });
-              }
-            });
-          }
-          // 2. Movable / barre voicing
-          list.push({ title: lbl, kind: 'Cejilla', frets: buildMovableVoicing(rootPc, qd.q) });
+          rootNames.forEach(function (rn, rIdx) {
+            var lbl = rn + qd.suf;
+            if (rIdx === 0 && qd.cat && OPEN_CHORDS[qd.cat]) {
+              OPEN_CHORDS[qd.cat].forEach(function (oc) {
+                if (oc.label === lbl) {
+                  list.push({ title: lbl, kind: 'Abierto', frets: oc.frets.slice() });
+                }
+              });
+            }
+            var kindLbl = rIdx === 0 ? 'Cejilla' : (es ? 'Enarmónico' : 'Enharmonic');
+            list.push({ title: lbl, kind: kindLbl, frets: buildMovableVoicing(rootPc, qd.q) });
+          });
         });
         // 3. CAGED shapes (Major & Minor)
         ['maj', 'min'].forEach(function (cq) {
@@ -3254,6 +3295,55 @@
           for (var si = 0; si < CAGED_SHAPES.length; si++) {
             var cf = getCagedFrets(rootPc, cq, si);
             list.push({ title: lbl, kind: 'CAGED ' + cf.name + ' (Tr.' + cf.startFret + ')', frets: cf.frets.slice() });
+          }
+        });
+        // 4. Slash / inversion voicings (especially walking bass like C/B, C/E, G/B, Am/G)
+        var baseOpen = [-1, 3, 2, 0, 1, 0]; // C major open reference
+        var slashMap = {
+          0: [ // C
+            { title: 'C/B',  frets: [-1, 2, 2, 0, 1, 0] },
+            { title: 'C/G',  frets: [3, 3, 2, 0, 1, 0] },
+            { title: 'C/E',  frets: [0, 3, 2, 0, 1, 0] },
+            { title: 'Am/G', frets: [3, 0, 2, 2, 1, 0] }
+          ],
+          2: [ // D
+            { title: 'D/F#', frets: [2, -1, 0, 2, 3, 2] },
+            { title: 'D/A',  frets: [-1, 0, 0, 2, 3, 2] }
+          ],
+          4: [ // E
+            { title: 'E/G#', frets: [4, 2, 2, 1, 0, 0] },
+            { title: 'E/B',  frets: [-1, 2, 2, 1, 0, 0] }
+          ],
+          5: [ // F
+            { title: 'F/C',  frets: [-1, 3, 3, 2, 1, 1] },
+            { title: 'F/E',  frets: [0, 3, 3, 2, 1, 1] }
+          ],
+          7: [ // G
+            { title: 'G/B',  frets: [-1, 2, 0, 0, 0, 3] },
+            { title: 'G/D',  frets: [-1, -1, 0, 0, 0, 3] }
+          ],
+          9: [ // A
+            { title: 'A/C#', frets: [-1, 4, 2, 2, 2, 0] },
+            { title: 'A/E',  frets: [0, 0, 2, 2, 2, 0] }
+          ],
+          11: [ // B
+            { title: 'B/D#', frets: [-1, 2, 4, 4, 4, 2] }
+          ]
+        };
+        if (slashMap[rootPc]) {
+          slashMap[rootPc].forEach(function (sl) {
+            list.push({ title: sl.title, kind: 'Slash', frets: sl.frets.slice() });
+          });
+        }
+        // Also merge dynamic inversions from getChordInversions on open C / movable root
+        var dynInvs = getChordInversions(rootPc === 0 ? baseOpen : buildMovableVoicing(rootPc, 'maj'));
+        var seenTitles = {};
+        list.forEach(function (x) { seenTitles[x.title + '|' + x.kind] = true; });
+        dynInvs.forEach(function (di) {
+          var key = di.labelEn + '|Slash';
+          if (!seenTitles[key] && di.labelEn.indexOf('/') !== -1) {
+            seenTitles[key] = true;
+            list.push({ title: di.labelEn, kind: 'Slash', frets: di.frets.slice() });
           }
         });
         return list;
@@ -4138,6 +4228,15 @@
         fsBox.className = 'fret-str-box' + (state.showFretString ? ' show' : '');
 
         $('baseFretLbl').textContent = (es ? 'Traste ' : 'Fret ') + state.baseFret;
+        var cp = Number(state.capo) || 0;
+        if ($('capoMainLbl')) {
+          $('capoMainLbl').textContent = cp === 0
+            ? (es ? 'Capo 0 (Estándar)' : 'Capo 0 (Standard)')
+            : ('Capo ' + cp + ' (+' + cp + (es ? ' semitonos)' : ' semitones)'));
+        }
+        if ($('btnCapoDown')) $('btnCapoDown').disabled = cp <= 0;
+        if ($('btnCapoUp')) $('btnCapoUp').disabled = cp >= 12;
+        if ($('btnCapoReset')) $('btnCapoReset').classList.toggle('active', cp === 0);
         $('btnFretDown').textContent = es ? '▼ -1 traste' : '▼ -1 fret';
         $('btnFretUp').textContent = es ? '▲ +1 traste' : '▲ +1 fret';
         $('btnSaveChord').textContent = es ? '+ Guardar' : '+ Save';
@@ -4247,6 +4346,18 @@
         $('btnCloseOrder').addEventListener('click', function () { $('orderModal').classList.remove('open'); });
         $('btnFretDown').addEventListener('click', function () { if (state.baseFret > 1) { state.baseFret--; saveState(); renderAll(); } });
         $('btnFretUp').addEventListener('click', function () { if (state.baseFret < 12) { state.baseFret++; saveState(); renderAll(); } });
+        $('btnCapoDown').addEventListener('click', function () {
+          state.capo = Math.max(0, (Number(state.capo) || 0) - 1);
+          saveState(); renderAll();
+        });
+        $('btnCapoUp').addEventListener('click', function () {
+          state.capo = Math.min(12, (Number(state.capo) || 0) + 1);
+          saveState(); renderAll();
+        });
+        $('btnCapoReset').addEventListener('click', function () {
+          state.capo = 0;
+          saveState(); renderAll();
+        });
         $('btnSaveChord').addEventListener('click', function () {
           var det = detectChord(state.frets);
           if (det.en === '—') { toast(state.uiLang === 'es' ? 'Diapasón vacío' : 'Empty fretboard'); return; }
