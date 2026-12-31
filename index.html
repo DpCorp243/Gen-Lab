@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.17</title>
+  <title>Gen Lab — v5.6.18</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -231,6 +231,21 @@
     .comp-badge.lvl-home   { background: rgba(56,189,248,0.20); color: #7dd3fc; }
     .comp-mini { width: 48px; flex: 0 0 48px; cursor: pointer; }
     .comp-legend { display: flex; flex-wrap: wrap; gap: 5px; }
+    .comp-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .comp-chip {
+      background: #1a1a1a; border: 1px solid var(--border-hi); color: var(--ink);
+      border-radius: 9px; padding: 5px 9px; font-family: var(--serif); font-size: 13.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .comp-chip .mut { font-family: var(--mono); font-size: 10px; font-weight: 600; }
+    .comp-chip.playing { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+    .comp-chip.playing .mut { color: #333333; }
+    .artist-hits { display: flex; flex-direction: column; gap: 5px; }
+    .artist-hit {
+      background: #161616; border: 1px solid var(--border-hi); border-radius: 10px;
+      padding: 7px 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left; color: var(--ink);
+    }
 
     .vibe-card {
       background: #141414; border: 1px solid var(--border); border-radius: 11px;
@@ -439,7 +454,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.17</span>
+          <span class="ver-pill">v5.6.18</span>
         </div>
       </div>
       <div class="top-acts">
@@ -508,7 +523,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.17 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.18 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -698,6 +713,7 @@
       var harmTab = 'circle'; // 'circle' | 'caged' | 'voicings' | 'composer'
       var voicingFilter = 'all'; // 'all' | 'open' | 'slash' | 'ext' | 'caged'
       var voicingSearch = '';
+      var compArtistQuery = '';
       var voicingGroupMode = 'pitch'; // 'pitch' | 'letter'
       var voicingLetter = 'C';
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
@@ -1820,14 +1836,14 @@
           if (qual === '7')     return [-1, b, b + 2, b, b + 2, b];
           if (qual === '9')     return b >= 1 ? [-1, b, b - 1, b, b, -1] : [-1, 0, 2, 4, 2, 3];
           if (qual === '7#9')   return [-1, b, b + 1, b, b + 3, -1];
-          if (qual === 'sus2')  return [-1, b, b + 2, b, b + 2, b];
-          if (qual === 'sus4')  return [-1, b, b + 2, b + 3, b + 3, b];
+          if (qual === 'sus2')  return [-1, b, b + 2, b + 2, b, b];
+          if (qual === 'sus4')  return [-1, b, b + 2, b + 2, b + 3, b];
           if (qual === '5')     return [-1, b, b + 2, b + 2, -1, -1];
           if (qual === 'm7b5')  return [-1, b, b + 1, b, b + 1, -1];
           if (qual === 'dim')   return [-1, b, b + 1, b + 2, b + 1, -1];
-          if (qual === 'madd9') return [-1, b, b + 2, b + 2, b + 1, b + 2];
-          if (qual === 'maj9')  return [-1, b, b + 2, b + 1, b + 2, b + 2];
-          if (qual === 'm9')    return [-1, b, b + 2, b, b + 1, b + 2];
+          if (qual === 'madd9') return b >= 1 ? [-1, b, b + 2, b + 4, b + 1, -1] : [-1, 0, 2, 4, 1, 0];
+          if (qual === 'maj9')  return b >= 2 ? [-1, b, b - 1, b + 1, b, -1] : [-1, b, b + 2, b + 1, b + 2, b];
+          if (qual === 'm9')    return b >= 2 ? [-1, b, b - 2, b, b, -1] : [-1, b, b + 2, b, b + 1, b];
           if (qual === '6')     return [-1, b, b + 2, b + 2, b + 2, b + 2];
           if (qual === 'm6')    return [-1, b, b + 2, b + 2, b + 1, b + 2];
           if (qual === 'aug')   return [-1, b, b + 3, b + 2, b + 2, b + 1];
@@ -1852,7 +1868,7 @@
           if (qual === 'm9')    return [b, b + 2, b, b, b, b + 2];
           if (qual === '6')     return [b, b + 2, b + 2, b + 1, b + 2, b];
           if (qual === 'm6')    return [b, b + 2, b + 2, b, b + 2, b];
-          if (qual === 'aug')   return [b, b + 3, b + 3, b + 2, b + 1, b + 1];
+          if (qual === 'aug')   return [b, b + 3, b + 2, b + 1, b + 1, -1];
           if (qual === '7b5')   return [b, -1, b, b + 1, b - 1, -1];
           if (qual === '7sus4') return [b, b + 2, b, b + 2, b, b];
         }
@@ -2151,6 +2167,10 @@
             while (bWrap.firstChild) bWrap.removeChild(bWrap.firstChild);
             bWrap.appendChild(renderBeatLeds(curTot, curB, seqInCount, seqCountBeat));
           }
+        }
+        var cChips = document.querySelectorAll('.comp-chip');
+        for (var ci = 0; ci < cChips.length; ci++) {
+          cChips[ci].classList.toggle('playing', seqPlaying && !seqInCount && seqStepIdx === ci);
         }
         var blocks = document.querySelectorAll('.tl-block');
         for (var i = 0; i < blocks.length; i++) {
@@ -3707,69 +3727,69 @@
           es: 'Indie / Dreamy', en: 'Indie / Dreamy',
           bpm: 92, strum: 'indie', playMode: 'strum', flavor: 'extended',
           tuning: 'standard', voicing: 'open', preset: 'clean', chorus: true, reverb: 45, drumPreset: 'indie',
-          dnaEs: '92 BPM · Standard · maj7/add9 + Chorus suave',
-          dnaEn: '92 BPM · Standard · maj7/add9 + soft Chorus',
+          dnaEs: '92 BPM · Standard · maj7/add9 + Chorus',
+          dnaEn: '92 BPM · Standard · maj7/add9 + Chorus',
           qMap: ['maj7', 'm7', 'm7', 'maj7', 'add9', 'm7', 'm7b5'],
-          orange: { off: 5, qual: 'm7', roman: 'iv7', es: 'Préstamo menor (toque Indie) · Regresa suave a casa', en: 'Minor iv7 borrow (Indie vibe) · Smooth return', targetDeg: 0 },
-          red:    { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Mediante soñadora · Giro nostálgico inesperado', en: 'Dreamy mediant · Unexpected nostalgic turn', targetDeg: 3 },
+          orange: { off: 5, qual: 'm7', roman: 'iv7', es: 'Préstamo menor suave', en: 'Soft minor iv7', targetDeg: 0 },
+          red:    { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Giro nostálgico', en: 'Nostalgic mediant', targetDeg: 3 },
           modInt: 5,
           verse:  [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }],
           chorus: [{ deg: 3 }, { deg: 0 }, { deg: 4 }, { deg: 5 }],
           bridge: [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]
         },
         folk: {
-          es: 'Folk / Sui Generis', en: 'Folk / Sui Generis',
+          es: 'Folk / Cantautor', en: 'Folk / Singer-Songwriter',
           bpm: 96, strum: '4x', playMode: 'strum', flavor: 'basic',
           tuning: 'standard', voicing: 'open', preset: 'warm', chorus: false, reverb: 28, drumPreset: 'indie',
-          dnaEs: '96 BPM · Standard · Acordes abiertos, V7/vi y iv cantautor',
-          dnaEn: '96 BPM · Standard · Open chords, V7/vi & folk iv',
+          dnaEs: '96 BPM · Standard · Acordes abiertos, V7/vi y iv',
+          dnaEn: '96 BPM · Standard · Open chords, V7/vi & iv',
           qMap: ['maj', 'm', 'm', 'maj', '7', 'm', 'dim'],
-          orange: { off: 4, qual: '7', roman: 'V7/vi', es: 'Giro Sui Generis / cantautor · Jala hacia el relativo menor', en: 'Folk secondary dominant · Pulls into relative minor', targetDeg: 5 },
-          red:    { off: 5, qual: 'm', roman: 'iv', es: 'Cuarto menor acústico · Cierre súper emotivo a I', en: 'Acoustic minor iv · Emotional cadence back to I', targetDeg: 0 },
+          orange: { off: 4, qual: '7', roman: 'V7/vi', es: 'Jala al menor', en: 'Pulls to minor', targetDeg: 5 },
+          red:    { off: 5, qual: 'm', roman: 'iv', es: 'Cierre acústico', en: 'Acoustic iv cadence', targetDeg: 0 },
           modInt: 2,
           verse:  [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 2 }],
           chorus: [{ deg: 3 }, { deg: 0 }, { deg: 1 }, { deg: 4 }],
           bridge: [{ customOff: 4, customQual: '7' }, { deg: 5 }, { customOff: 5, customQual: 'm' }, { deg: 4 }]
         },
         soda: {
-          es: 'Soda Stereo / Post-Punk', en: 'Soda Stereo / Post-Punk',
+          es: 'Post-Punk / New Wave', en: 'Post-Punk / New Wave',
           bpm: 116, strum: 'indie', playMode: 'strum', flavor: 'sus',
           tuning: 'standard', voicing: 'open', preset: 'clean', chorus: true, reverb: 55, drumPreset: 'rock',
-          dnaEs: '116 BPM · Standard · sus2/add9 + Chorus + giros bVII/bVI',
-          dnaEn: '116 BPM · Standard · sus2/add9 + Chorus + bVII/bVI turns',
+          dnaEs: '116 BPM · Standard · sus2/add9 + Chorus + bVII',
+          dnaEn: '116 BPM · Standard · sus2/add9 + Chorus + bVII',
           qMap: ['sus2', 'm7', 'm7', 'add9', 'sus4', 'm7', 'dim'],
-          orange: { off: 10, qual: 'add9', roman: 'bVIIadd9', es: 'Giro Cerati / New Wave · Épico y atmosférico', en: 'New Wave bVIIadd9 · Epic & atmospheric', targetDeg: 3 },
-          red:    { off: 8, qual: 'add9', roman: 'bVIadd9', es: 'Cadencia Post-Punk (bVI → bVII → I) · Gran tensión', en: 'Post-Punk bVIadd9 · High dramatic lift', targetDeg: 4 },
+          orange: { off: 10, qual: 'add9', roman: 'bVIIadd9', es: 'Giro New Wave', en: 'New Wave lift', targetDeg: 3 },
+          red:    { off: 8, qual: 'add9', roman: 'bVIadd9', es: 'Tensión Post-Punk', en: 'Post-Punk lift', targetDeg: 4 },
           modInt: 2,
           verse:  [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { customOff: 10, customQual: 'add9' }],
           chorus: [{ deg: 0 }, { customOff: 10, customQual: 'add9' }, { deg: 3 }, { deg: 4 }],
           bridge: [{ customOff: 8, customQual: 'add9' }, { customOff: 10, customQual: 'maj' }, { deg: 5 }, { deg: 4 }]
         },
         deftones: {
-          es: 'Deftones / Shoegaze', en: 'Deftones / Shoegaze',
+          es: 'Shoegaze / Heavy Alt', en: 'Shoegaze / Heavy Alt',
           bpm: 82, strum: '4x', playMode: 'strum', flavor: 'mix',
           tuning: 'dropd', voicing: 'barre', preset: 'clean', chorus: true, reverb: 70, drumPreset: 'rock',
-          dnaEs: '82 BPM · Drop D · Contraste pesado (5) + etéreo (maj7/bII frigio)',
-          dnaEn: '82 BPM · Drop D · Heavy (5) + ethereal (maj7/Phrygian bII)',
-          qMap: ['maj7', 'm7', '5', 'maj7', '5', 'madd9', '5'],
-          orange: { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Acorde Shoegaze flotante · Oscuro pero enorme', en: 'Floating Shoegaze bVImaj7 · Dark yet huge', targetDeg: 0 },
-          red:    { off: 1, qual: 'maj7', roman: 'bIImaj7', es: 'Giro Frigio tipo Deftones (medio tono arriba) · Brutal', en: 'Deftones Phrygian bIImaj7 (half-step up) · Intense', targetDeg: 0 },
+          dnaEs: '82 BPM · Drop D · Pesado (5) + etéreo (maj7/bII)',
+          dnaEn: '82 BPM · Drop D · Heavy (5) + ethereal (maj7/bII)',
+          qMap: ['maj7', 'm7', '5', 'maj7', '5', 'm7', '5'],
+          orange: { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Acorde flotante', en: 'Floating bVImaj7', targetDeg: 0 },
+          red:    { off: 1, qual: 'maj7', roman: 'bIImaj7', es: 'Giro Frigio oscuro', en: 'Dark Phrygian bII', targetDeg: 0 },
           modInt: 3,
           verse:  [{ deg: 0 }, { customOff: 1, customQual: 'maj7' }, { deg: 0 }, { customOff: 8, customQual: 'maj7' }],
           chorus: [{ customOff: 8, customQual: '5' }, { deg: 3 }, { deg: 0 }, { customOff: 10, customQual: '5' }],
           bridge: [{ customOff: 1, customQual: '5' }, { customOff: 8, customQual: 'maj7' }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]
         },
         broderick: {
-          es: 'Peter Broderick / Ambient', en: 'Peter Broderick / Ambient',
+          es: 'Ambient / Neoclásico', en: 'Ambient / Neoclassical',
           bpm: 68, strum: '1x', playMode: 'arp', flavor: 'sus',
           tuning: 'standard', voicing: 'open', preset: 'warm', chorus: false, reverb: 75, drumPreset: 'lofi',
-          dnaEs: '68 BPM · Standard · Arpegio íntimo, add9/madd9 y espacios',
-          dnaEn: '68 BPM · Standard · Intimate arpeggio, add9/madd9 & space',
-          qMap: ['add9', 'madd9', 'm7', 'maj7', 'sus2', 'madd9', 'm7b5'],
-          orange: { off: 5, qual: 'madd9', roman: 'iv(add9)', es: 'Color neoclásico de cámara · Nostalgia cinematográfica', en: 'Chamber neoclassical iv(add9) · Cinematic nostalgia', targetDeg: 0 },
-          red:    { off: 3, qual: 'maj7', roman: 'bIIImaj7', es: 'Giro etéreo (tercera bemol) · Suspende el tiempo', en: 'Ethereal bIIImaj7 · Suspends time', targetDeg: 3 },
+          dnaEs: '68 BPM · Standard · Arpegio íntimo, add9 y sus2',
+          dnaEn: '68 BPM · Standard · Intimate arpeggio, add9 & sus2',
+          qMap: ['add9', 'm7', 'm7', 'maj7', 'sus2', 'm7', 'm7b5'],
+          orange: { off: 5, qual: 'm7', roman: 'iv7', es: 'Color de cámara', en: 'Chamber minor iv', targetDeg: 0 },
+          red:    { off: 3, qual: 'maj7', roman: 'bIIImaj7', es: 'Suspende el tiempo', en: 'Ethereal bIIImaj7', targetDeg: 3 },
           modInt: 5,
-          verse:  [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { customOff: 5, customQual: 'madd9' }],
+          verse:  [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }],
           chorus: [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }],
           bridge: [{ customOff: 3, customQual: 'maj7' }, { deg: 3 }, { deg: 1 }, { deg: 4 }]
         },
@@ -3777,39 +3797,39 @@
           es: 'Pop / Acústico', en: 'Pop / Acoustic',
           bpm: 105, strum: '4x', playMode: 'strum', flavor: 'basic',
           tuning: 'standard', voicing: 'open', preset: 'clean', chorus: false, reverb: 25, drumPreset: 'indie',
-          dnaEs: '105 BPM · Standard · Triadas abiertas directas y pegajosas',
-          dnaEn: '105 BPM · Standard · Direct, catchy open triads',
+          dnaEs: '105 BPM · Standard · Triadas abiertas directas',
+          dnaEn: '105 BPM · Standard · Direct open triads',
           qMap: ['maj', 'm', 'm', 'maj', 'maj', 'm', 'dim'],
-          orange: { off: 5, qual: 'm', roman: 'iv', es: 'Toque sentimental clásico antes de volver al coro', en: 'Classic sentimental iv before returning to chorus', targetDeg: 0 },
-          red:    { off: 10, qual: 'maj', roman: 'bVII', es: 'Giro de himno pop · Levanta la energía al instante', en: 'Pop anthem bVII · Instant energy lift', targetDeg: 3 },
+          orange: { off: 5, qual: 'm', roman: 'iv', es: 'Toque sentimental', en: 'Sentimental iv', targetDeg: 0 },
+          red:    { off: 10, qual: 'maj', roman: 'bVII', es: 'Giro de himno', en: 'Anthem bVII lift', targetDeg: 3 },
           modInt: 2,
           verse:  [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }],
           chorus: [{ deg: 3 }, { deg: 4 }, { deg: 0 }, { deg: 5 }],
           bridge: [{ deg: 1 }, { deg: 5 }, { deg: 3 }, { deg: 4 }]
         },
         rock: {
-          es: 'Rock / Alt', en: 'Rock / Alt',
+          es: 'Rock Alternativo', en: 'Alternative Rock',
           bpm: 118, strum: '4x', playMode: 'strum', flavor: 'basic',
           tuning: 'standard', voicing: 'barre', preset: 'clean', chorus: false, reverb: 20, drumPreset: 'rock',
-          dnaEs: '118 BPM · Standard · Power chords, bVII y empuje directo',
-          dnaEn: '118 BPM · Standard · Power chords, bVII & direct drive',
+          dnaEs: '118 BPM · Standard · Power chords, bVII y empuje',
+          dnaEn: '118 BPM · Standard · Power chords, bVII & drive',
           qMap: ['maj', 'm', 'm', 'maj', '5', 'm', 'dim'],
-          orange: { off: 10, qual: 'maj', roman: 'bVII', es: 'Préstamo mixolidio · Riff clásico de rock alternativo', en: 'Mixolydian bVII · Classic alt-rock drive', targetDeg: 3 },
-          red:    { off: 3, qual: '5', roman: 'bIII5', es: 'Salto grunge/alt (bIII) · Oscuro y contundente', en: 'Grunge/Alt bIII5 jump · Dark and punchy', targetDeg: 3 },
+          orange: { off: 10, qual: 'maj', roman: 'bVII', es: 'Empuje mixolidio', en: 'Mixolydian drive', targetDeg: 3 },
+          red:    { off: 3, qual: '5', roman: 'bIII5', es: 'Salto grunge oscuro', en: 'Dark grunge jump', targetDeg: 3 },
           modInt: 2,
           verse:  [{ deg: 0 }, { customOff: 10, customQual: 'maj' }, { deg: 3 }, { deg: 0 }],
           chorus: [{ deg: 3 }, { deg: 4 }, { deg: 5 }, { customOff: 10, customQual: '5' }],
           bridge: [{ customOff: 3, customQual: '5' }, { deg: 3 }, { customOff: 8, customQual: '5' }, { deg: 4 }]
         },
         prog: {
-          es: 'Radiohead / Prog', en: 'Radiohead / Prog',
+          es: 'Art Rock / Progresivo', en: 'Art Rock / Progressive',
           bpm: 84, strum: 'indie', playMode: 'strum', flavor: 'mix',
           tuning: 'standard', voicing: 'open', preset: 'clean', chorus: true, reverb: 50, drumPreset: 'indie',
-          dnaEs: '84 BPM · Standard · Acordes III, iv, 7#9 y giros inesperados',
-          dnaEn: '84 BPM · Standard · III, iv, 7#9 & unexpected chromatic turns',
-          qMap: ['maj7', 'madd9', 'sus2', 'maj7', '7#9', 'm7', 'm7b5'],
-          orange: { off: 5, qual: 'm', roman: 'iv', es: 'Préstamo menor (toque Creep / Exit Music)', en: 'Minor iv borrow (Creep / Exit Music vibe)', targetDeg: 0 },
-          red:    { off: 4, qual: 'maj', roman: 'III', es: 'Acorde mayor inesperado (III) · Tensión dramática', en: 'Unexpected major III · Dramatic lift', targetDeg: 3 },
+          dnaEs: '84 BPM · Standard · Giros III, iv y 7#9',
+          dnaEn: '84 BPM · Standard · III, iv & 7#9 turns',
+          qMap: ['maj7', 'm7', 'sus2', 'maj7', '7#9', 'm7', 'm7b5'],
+          orange: { off: 5, qual: 'm', roman: 'iv', es: 'Préstamo dramático', en: 'Dramatic minor iv', targetDeg: 0 },
+          red:    { off: 4, qual: 'maj', roman: 'III', es: 'Mayor inesperado', en: 'Unexpected III', targetDeg: 3 },
           modInt: 3,
           verse:  [{ deg: 0 }, { customOff: 4, customQual: 'maj' }, { deg: 3 }, { customOff: 5, customQual: 'm' }],
           chorus: [{ deg: 5 }, { customOff: 8, customQual: 'add9' }, { deg: 0 }, { deg: 4 }],
@@ -3819,11 +3839,11 @@
           es: 'Lo-Fi / Jazz', en: 'Lo-Fi / Jazz',
           bpm: 74, strum: '1x', playMode: 'strum', flavor: 'seventh',
           tuning: 'standard', voicing: 'barre', preset: 'warm', chorus: true, reverb: 40, drumPreset: 'lofi',
-          dnaEs: '74 BPM · Standard · maj9, m9, 9 y cadencias ii–V–I',
-          dnaEn: '74 BPM · Standard · maj9, m9, 9 & ii–V–I cadences',
-          qMap: ['maj9', 'm9', 'm7', 'maj7', '9', 'm9', 'm7b5'],
-          orange: { off: 9, qual: '7', roman: 'V7/ii', es: 'Dominante hacia ii9 · Sabor jazz/lo-fi instantáneo', en: 'Secondary dom to ii9 · Instant jazz/lo-fi flavor', targetDeg: 1 },
-          red:    { off: 1, qual: '7', roman: 'bII7', es: 'Sustitución tritonal · Resuelve cromático a Imaj9', en: 'Tritone sub bII7 · Chromatic glide to Imaj9', targetDeg: 0 },
+          dnaEs: '74 BPM · Standard · maj7, m9, 9 y ii–V–I',
+          dnaEn: '74 BPM · Standard · maj7, m9, 9 & ii–V–I',
+          qMap: ['maj7', 'm7', 'm7', 'maj7', '9', 'm7', 'm7b5'],
+          orange: { off: 9, qual: '7', roman: 'V7/ii', es: 'Dominante a ii', en: 'Dominant to ii', targetDeg: 1 },
+          red:    { off: 1, qual: '7', roman: 'bII7', es: 'Sustitución tritonal', en: 'Tritone sub bII7', targetDeg: 0 },
           modInt: 5,
           verse:  [{ deg: 1 }, { deg: 4 }, { deg: 0 }, { deg: 5 }],
           chorus: [{ deg: 3 }, { deg: 2 }, { deg: 1 }, { deg: 4 }],
@@ -3833,11 +3853,11 @@
           es: 'Bossa / MPB', en: 'Bossa / MPB',
           bpm: 88, strum: '1x', playMode: 'strum', flavor: 'seventh',
           tuning: 'standard', voicing: 'barre', preset: 'warm', chorus: false, reverb: 32, drumPreset: 'bossa',
-          dnaEs: '88 BPM · Standard · 6, maj7, m7b5 y bajos descendentes',
-          dnaEn: '88 BPM · Standard · 6, maj7, m7b5 & descending chromatic bass',
+          dnaEs: '88 BPM · Standard · 6, maj7, m7b5 y cromáticos',
+          dnaEn: '88 BPM · Standard · 6, maj7, m7b5 & chromatics',
           qMap: ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5'],
-          orange: { off: 2, qual: '7', roman: 'V7/V', es: 'Dominante extendida brasileña · Fluye directo a V7', en: 'Brazilian V7/V · Glides smoothly into V7', targetDeg: 4 },
-          red:    { off: 1, qual: '7b5', roman: 'bII7b5', es: 'Sustitución tritonal Bossa · Elegancia pura', en: 'Bossa tritone sub bII7b5 · Pure elegance', targetDeg: 0 },
+          orange: { off: 2, qual: '7', roman: 'V7/V', es: 'Fluye a V7', en: 'Glides to V7', targetDeg: 4 },
+          red:    { off: 1, qual: '7b5', roman: 'bII7b5', es: 'Tritonal Bossa', en: 'Bossa tritone sub', targetDeg: 0 },
           modInt: 5,
           verse:  [{ deg: 0 }, { customOff: 2, customQual: '7' }, { deg: 1 }, { deg: 4 }],
           chorus: [{ deg: 3 }, { customOff: 5, customQual: 'm6' }, { deg: 2 }, { deg: 5 }],
@@ -3847,11 +3867,11 @@
           es: 'Blues / Soul', en: 'Blues / Soul',
           bpm: 86, strum: 'indie', playMode: 'strum', flavor: 'seventh',
           tuning: 'standard', voicing: 'open', preset: 'warm', chorus: false, reverb: 35, drumPreset: 'lofi',
-          dnaEs: '86 BPM · Standard · Acordes 7, 9 y 7#9 con groove',
-          dnaEn: '86 BPM · Standard · 7, 9 & 7#9 chords with groove',
+          dnaEs: '86 BPM · Standard · Acordes 7, 9 y 7#9',
+          dnaEn: '86 BPM · Standard · 7, 9 & 7#9 chords',
           qMap: ['7', 'm7', 'm7', '9', '7#9', 'm7', 'dim'],
-          orange: { off: 10, qual: '7', roman: 'bVII7', es: 'Giro Soul / Blues · Sabor vintage', en: 'Soul / Blues bVII7 · Vintage punch', targetDeg: 3 },
-          red:    { off: 6, qual: 'dim', roman: '#IVdim', es: 'Paso disminuido clásico (#IV°) entre IV y V', en: 'Classic #IVdim passing chord between IV and V', targetDeg: 4 },
+          orange: { off: 10, qual: '7', roman: 'bVII7', es: 'Giro Soul vintage', en: 'Vintage Soul bVII7', targetDeg: 3 },
+          red:    { off: 6, qual: 'dim', roman: '#IVdim', es: 'Paso disminuido', en: 'Passing #IVdim', targetDeg: 4 },
           modInt: 5,
           verse:  [{ deg: 0 }, { deg: 3 }, { deg: 0 }, { deg: 4 }],
           chorus: [{ deg: 3 }, { customOff: 6, customQual: 'dim' }, { deg: 0 }, { deg: 4 }],
@@ -3860,25 +3880,54 @@
         emo: {
           es: 'Midwest Emo / Math', en: 'Midwest Emo / Math',
           bpm: 112, strum: 'indie', playMode: 'arp', flavor: 'extended',
-          tuning: 'opend', voicing: 'open', preset: 'clean', chorus: false, reverb: 48, drumPreset: 'indie',
-          dnaEs: '112 BPM · Open D · Arpegios brillantes IVmaj7 → Vadd9 → vi9',
-          dnaEn: '112 BPM · Open D · Twinkly arpeggios IVmaj7 → Vadd9 → vi9',
-          qMap: ['maj7', 'm9', 'm7', 'maj7', 'add9', 'm9', 'm7b5'],
-          orange: { off: 4, qual: '7', roman: 'V7/vi', es: 'Giro nostálgico emo · Resuelve directo a vi9', en: 'Nostalgic emo V7/vi · Resolves straight to vi9', targetDeg: 5 },
-          red:    { off: 5, qual: 'madd9', roman: 'iv(add9)', es: 'Cierre desgarrador tipo American Football', en: 'Heartbreaking American Football-style minor iv(add9)', targetDeg: 0 },
+          tuning: 'standard', voicing: 'open', preset: 'clean', chorus: false, reverb: 48, drumPreset: 'indie',
+          dnaEs: '112 BPM · Standard · Arpegios IVmaj7 → Vadd9 → vi7',
+          dnaEn: '112 BPM · Standard · Twinkly IVmaj7 → Vadd9 → vi7',
+          qMap: ['maj7', 'm7', 'm7', 'maj7', 'add9', 'm7', 'm7b5'],
+          orange: { off: 4, qual: '7', roman: 'V7/vi', es: 'Resuelve a vi', en: 'Resolves to vi', targetDeg: 5 },
+          red:    { off: 5, qual: 'm7', roman: 'iv7', es: 'Cierre nostálgico', en: 'Nostalgic iv7', targetDeg: 0 },
           modInt: 5,
           verse:  [{ deg: 3 }, { deg: 4 }, { deg: 5 }, { deg: 0 }],
           chorus: [{ deg: 3 }, { deg: 0 }, { deg: 4 }, { deg: 5 }],
-          bridge: [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'madd9' }, { deg: 4 }]
+          bridge: [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]
         }
       };
 
+      var ARTIST_PRESETS = [
+        { name: 'Radiohead',            tags: 'thom yorke ok computer in rainbows creep true love waits', genre: 'prog',      mood: 'melancholic', mode: 'progressive' },
+        { name: 'Deftones',             tags: 'chino moreno nu metal shoegaze white pony',                genre: 'deftones',  mood: 'sad',         mode: 'song' },
+        { name: 'Soda Stereo / Cerati', tags: 'gustavo cerati rock argentino new wave post punk',         genre: 'soda',      mood: 'melancholic', mode: 'song' },
+        { name: 'Sui Generis / Charly', tags: 'charly garcia nito mestre folk rock argentino',            genre: 'folk',      mood: 'melancholic', mode: 'song' },
+        { name: 'Peter Broderick',      tags: 'ambient piano neoclasico folk minimal',                    genre: 'broderick', mood: 'dreamy',      mode: 'song' },
+        { name: 'Mac DeMarco',          tags: 'jizz jazz indie slacker chorus dreamy',                    genre: 'indie',     mood: 'dreamy',      mode: 'song' },
+        { name: 'Boy Pablo',            tags: 'bedroom pop indie rock noruega',                           genre: 'indie',     mood: 'happy',       mode: 'song' },
+        { name: 'Geowulf',              tags: 'dream pop indie chill',                                    genre: 'indie',     mood: 'dreamy',      mode: 'song' },
+        { name: 'Cigarettes After Sex', tags: 'dream pop slow ambient reverb oscuro',                     genre: 'broderick', mood: 'sad',         mode: 'song' },
+        { name: 'Beach House',          tags: 'dream pop shoegaze etereo',                                genre: 'indie',     mood: 'dreamy',      mode: 'song' },
+        { name: 'The Strokes',          tags: 'julian casablancas garage indie rock nyc',                 genre: 'rock',      mood: 'melancholic', mode: 'song' },
+        { name: 'Arctic Monkeys',       tags: 'alex turner indie rock brit',                              genre: 'rock',      mood: 'tense',       mode: 'song' },
+        { name: 'The Smiths / The Cure',tags: 'morrissey johnny marr robert smith post punk jangle',      genre: 'soda',      mood: 'melancholic', mode: 'song' },
+        { name: 'Caifanes / Jaguares',  tags: 'saul hernandez rock mexicano post punk oscuro',            genre: 'soda',      mood: 'tense',       mode: 'song' },
+        { name: 'Zoé / Enjambre',       tags: 'leon larregui rock mexicano indie pop',                    genre: 'indie',     mood: 'melancholic', mode: 'song' },
+        { name: 'My Bloody Valentine',  tags: 'shoegaze slowdive lush fuzz',                              genre: 'deftones',  mood: 'dreamy',      mode: 'progressive' },
+        { name: 'Nirvana / Foo Fighters',tags:'kurt cobain grunge rock 90s',                              genre: 'rock',      mood: 'sad',         mode: 'song' },
+        { name: 'Pink Floyd',           tags: 'david gilmour prog rock psicodelico',                      genre: 'prog',      mood: 'tense',       mode: 'progressive' },
+        { name: 'American Football',    tags: 'midwest emo math rock twinkly',                            genre: 'emo',       mood: 'melancholic', mode: 'song' },
+        { name: 'Elliott Smith / Nick Drake', tags: 'folk acustico triste fingerpicking',                 genre: 'folk',      mood: 'sad',         mode: 'song' },
+        { name: 'Natalia Lafourcade',   tags: 'cantautora folk bolero mexico acustico',                   genre: 'folk',      mood: 'melancholic', mode: 'song' },
+        { name: 'The Beatles / Oasis',  tags: 'britpop pop rock clasico acustico',                        genre: 'pop',       mood: 'happy',       mode: 'song' },
+        { name: 'Coldplay',             tags: 'pop rock acustico emotivo himno',                          genre: 'pop',       mood: 'melancholic', mode: 'song' },
+        { name: 'Tom Jobim / Laufey',   tags: 'bossa nova brasil jazz mpb',                               genre: 'bossa',     mood: 'dreamy',      mode: 'song' },
+        { name: 'John Mayer / Khruangbin', tags: 'blues soul funk guitarra groove',                       genre: 'blues',     mood: 'melancholic', mode: 'song' },
+        { name: 'Nujabes / Tom Misch',  tags: 'lofi hip hop jazz chill beats',                            genre: 'lofi',      mood: 'dreamy',      mode: 'song' }
+      ];
+
       var COMP_MOODS = {
-        happy:       { es: 'Feliz / Brillante',   en: 'Happy / Bright',     startDeg: 0, minorBias: false },
-        melancholic: { es: 'Melancólico',         en: 'Melancholic',        startDeg: 0, minorBias: false },
-        sad:         { es: 'Triste / Oscuro',     en: 'Sad / Dark',         startDeg: 5, minorBias: true  },
-        dreamy:      { es: 'Soñador / Etéreo',    en: 'Dreamy / Ethereal',  startDeg: 3, minorBias: false },
-        tense:       { es: 'Tenso / Misterioso',  en: 'Tense / Mysterious', startDeg: 5, minorBias: true  }
+        happy:       { es: 'Feliz',       en: 'Happy',       startDeg: 0, minorBias: false },
+        melancholic: { es: 'Melancólico', en: 'Melancholic', startDeg: 0, minorBias: false },
+        sad:         { es: 'Triste',      en: 'Sad',         startDeg: 5, minorBias: true  },
+        dreamy:      { es: 'Soñador',     en: 'Dreamy',      startDeg: 3, minorBias: false },
+        tense:       { es: 'Tenso',       en: 'Tense',       startDeg: 5, minorBias: true  }
       };
 
       function applyComposerGenreSetup(gKey) {
@@ -3903,23 +3952,47 @@
         }
         saveState();
         renderAll();
-        toast((state.uiLang === 'es' ? 'Setup aplicado: ' : 'Setup applied: ') + g[state.uiLang] + ' ⚡');
+        toast((state.uiLang === 'es' ? 'Sonido aplicado: ' : 'Sound applied: ') + g[state.uiLang] + ' ⚡');
+      }
+
+      /* Retune standard-tuning chord frets to match active non-standard tuning so audio is ALWAYS in-tune */
+      function adaptFretsToCurrentTuning(stdFrets) {
+        var curOm = getOpenMidi();
+        var isStd = true;
+        for (var i = 0; i < 6; i++) {
+          if (curOm[i] !== OPEN_MIDI[i]) { isStd = false; break; }
+        }
+        if (isStd) return stdFrets.slice();
+        var out = [];
+        for (var s = 0; s < 6; s++) {
+          var f = stdFrets[s];
+          if (f === null || f === undefined || f < 0) {
+            out.push(-1);
+          } else {
+            var nf = f + (OPEN_MIDI[s] - curOm[s]);
+            if (nf < 0 || nf > 15) out.push(-1);
+            else out.push(nf);
+          }
+        }
+        return out;
       }
 
       function resolveVoicingForChord(rootPc, qual) {
         var rPc = ((rootPc % 12) + 12) % 12;
         var suf = qual === 'maj' ? '' : qual;
         var lblEn = pcName(rPc, 'en') + suf;
+        var raw = null;
         if (state.harmVoicing !== 'barre' && typeof OPEN_CHORDS === 'object' && OPEN_CHORDS) {
           var openMap = { maj: 'maj', m: 'min', '7': '7', maj7: 'maj7', m7: 'm7' };
           var cat = openMap[qual];
           if (cat && Array.isArray(OPEN_CHORDS[cat])) {
             for (var i = 0; i < OPEN_CHORDS[cat].length; i++) {
-              if (OPEN_CHORDS[cat][i].label === lblEn) return OPEN_CHORDS[cat][i].frets.slice();
+              if (OPEN_CHORDS[cat][i].label === lblEn) { raw = OPEN_CHORDS[cat][i].frets.slice(); break; }
             }
           }
         }
-        return buildMovableVoicing(rPc, qual);
+        if (!raw) raw = buildMovableVoicing(rPc, qual);
+        return adaptFretsToCurrentTuning(raw);
       }
 
       function makeCompChord(rootPc, qual, roman, level, roleEs, roleEn, targetDeg, targetKeyPc) {
@@ -3931,7 +4004,7 @@
           labelEn: pcName(rPc, 'en') + suf,
           frets: resolveVoicingForChord(rPc, qual),
           roman: roman,
-          level: level, // 'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'home'
+          level: level,
           roleEs: roleEs,
           roleEn: roleEn,
           targetDeg: typeof targetDeg === 'number' ? targetDeg : 0,
@@ -3962,16 +4035,15 @@
 
         var moves = [];
 
-        // If outside Home Key, add special Return-Home bridge moves first
         if (k !== home) {
           var vHomePc = (home + 7) % 12;
           var ivHomePc = (home + 5) % 12;
           moves.push(makeCompChord(vHomePc, '7', 'V7→Casa', 'home',
-            'Puente dominante: te regresa suave a ' + pcName(home),
-            'Dominant bridge: smooth return to ' + pcName(home), 4, home));
+            'Regreso directo a ' + pcName(home),
+            'Direct return to ' + pcName(home), 4, home));
           moves.push(makeCompChord(ivHomePc, 'm7', 'iv→Casa', 'home',
-            'Puente nostálgico (cuarto menor) hacia ' + pcName(home),
-            'Nostalgic minor-iv bridge back to ' + pcName(home), 3, home));
+            'Regreso suave a ' + pcName(home),
+            'Soft return to ' + pcName(home), 3, home));
         }
 
         // 1. GREEN (Safe / Natural Flow)
@@ -3986,52 +4058,39 @@
         if (gDeg === lastD) gDeg = (lastD === 0 ? 3 : 0);
         var gc = getComposerDegreeChord(k, gDeg, gKey);
         moves.push(makeCompChord(gc.rootPc, gc.qual, gc.roman, 'green',
-          'Flujo natural · Seguro en ' + pcName(k),
-          'Natural flow · Safe in ' + pcName(k), gDeg, null));
+          'Flujo natural', 'Natural flow', gDeg, null));
 
         var gDeg2 = (lastD === 3 ? 0 : (lastD === 4 ? 0 : (mKey === 'sad' ? 3 : 4)));
         if (gDeg2 === gDeg || gDeg2 === lastD) gDeg2 = (gDeg === 5 ? 3 : 5);
         var gc2 = getComposerDegreeChord(k, gDeg2, gKey);
         moves.push(makeCompChord(gc2.rootPc, gc2.qual, gc2.roman, 'green',
-          'Estable · Mantiene la tonalidad clara',
-          'Stable · Keeps key center clear', gDeg2, null));
+          'Estable en ' + pcName(k), 'Stable in ' + pcName(k), gDeg2, null));
 
         // 2. YELLOW (Color / Gentle Tension)
         var yDeg = (lastD === 1 ? 4 : (lastD === 2 ? 5 : (mKey === 'dreamy' ? 2 : 1)));
         if (yDeg === gDeg || yDeg === gDeg2) yDeg = (yDeg === 1 ? 2 : 1);
         var yc = getComposerDegreeChord(k, yDeg, gKey);
         moves.push(makeCompChord(yc.rootPc, yc.qual, yc.roman, 'yellow',
-          'Color y movimiento · Prepara el siguiente giro',
-          'Color & motion · Sets up next turn', yDeg, null));
+          'Color y movimiento', 'Color & motion', yDeg, null));
 
-        // 3. ORANGE (Genre-Specific Bold Move / Borrow)
+        // 3. ORANGE (Genre-Specific Bold Move)
         var oDef = g.orange;
         moves.push(makeCompChord((k + oDef.off) % 12, oDef.qual, oDef.roman, 'orange',
           oDef.es, oDef.en, oDef.targetDeg, null));
 
-        // 4. RED (Genre-Specific Radical / Signature Move)
+        // 4. RED (Genre-Specific Radical Move)
         var rDef = g.red;
         moves.push(makeCompChord((k + rDef.off) % 12, rDef.qual, rDef.roman, 'red',
           rDef.es, rDef.en, rDef.targetDeg, null));
 
-        // 5. PURPLE (Portal / Key Modulation!)
+        // 5. PURPLE (Portal / Key Modulation)
         var modInterval = g.modInt || ((mKey === 'happy') ? 2 : 3);
         var nextKeyPc = (k + modInterval) % 12;
         var portalQual = g.qMap[0] || 'maj';
-        var modDescEs = modInterval === 2
-          ? 'Portal +1 tono · Sube la energía a ' + pcName(nextKeyPc)
-          : (modInterval === 3
-            ? 'Portal cinemático (+3a menor) · Salta a ' + pcName(nextKeyPc)
-            : 'Portal por 4ta · Cambia el mapa a ' + pcName(nextKeyPc));
-        var modDescEn = modInterval === 2
-          ? 'Portal +1 step · Lifts energy to ' + pcName(nextKeyPc)
-          : (modInterval === 3
-            ? 'Cinematic portal (+m3) · Jumps to ' + pcName(nextKeyPc)
-            : '4th portal · Shifts key map to ' + pcName(nextKeyPc));
-        moves.push(makeCompChord(nextKeyPc, portalQual, 'PORTAL → ' + pcName(nextKeyPc), 'purple',
-          modDescEs, modDescEn, 0, nextKeyPc));
+        moves.push(makeCompChord(nextKeyPc, portalQual, '→ ' + pcName(nextKeyPc), 'purple',
+          'Cambia de tono a ' + pcName(nextKeyPc),
+          'Modulate to ' + pcName(nextKeyPc), 0, nextKeyPc));
 
-        // Sort priority based on mode: Song (safe first) vs Progressive (bold first)
         if (mode === 'progressive') {
           var orderProg = { home: 0, orange: 1, red: 2, purple: 3, yellow: 4, green: 5 };
           moves.sort(function (a, b) { return (orderProg[a.level] || 9) - (orderProg[b.level] || 9); });
@@ -4039,6 +4098,7 @@
         return moves;
       }
 
+      /* Musical 4-bar Phrase Completion (Functional Cadence Arc — never random spaghetti) */
       function completeComposerPhrase() {
         var es = state.uiLang === 'es';
         var curBeats = totalBeats(state.progression);
@@ -4047,33 +4107,70 @@
           toast(es ? 'Tu frase ya tiene 4 compases (16t)' : 'Your phrase already has 4 bars (16t)');
           return;
         }
+        var gKey = (state.compGenre && COMP_GENRES[state.compGenre]) ? state.compGenre : 'indie';
+        var g = COMP_GENRES[gKey];
+        var mKey = state.compMood || 'melancholic';
+        var k = typeof state.compCurrentKey === 'number' ? state.compCurrentKey : state.harmKeyIdx;
+        var isProg = state.compMode === 'progressive';
+
+        var arc;
+        if (isProg) {
+          arc = [
+            { deg: mKey === 'sad' ? 5 : 0 },
+            { deg: mKey === 'dreamy' ? 2 : 3 },
+            { customOff: g.orange.off, customQual: g.orange.qual },
+            { deg: 4 }
+          ];
+        } else if (mKey === 'sad' || mKey === 'tense') {
+          arc = [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }];
+        } else if (mKey === 'dreamy') {
+          arc = [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }];
+        } else if (mKey === 'happy') {
+          arc = [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }];
+        } else {
+          arc = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
+        }
+
+        function stepToChord(step) {
+          var rPc, q, tgtDeg = 0;
+          if (step.customOff !== undefined) {
+            rPc = (k + step.customOff) % 12;
+            q = step.customQual;
+          } else {
+            var dObj = getComposerDegreeChord(k, step.deg, gKey);
+            rPc = dObj.rootPc;
+            q = dObj.qual;
+            tgtDeg = step.deg;
+          }
+          var suf = q === 'maj' ? '' : q;
+          return {
+            frets: resolveVoicingForChord(rPc, q),
+            label: pcName(rPc, 'en') + suf,
+            deg: tgtDeg
+          };
+        }
+
+        var existingCount = state.progression.length;
         var guard = 0;
         while (totalBeats(state.progression) < targetBeats && guard < 6) {
-          guard++;
-          var moves = getComposerMoves();
           var rem = targetBeats - totalBeats(state.progression);
-          var pick = moves[0];
-          if (state.compMode === 'song') {
-            if (rem <= 4 && moves.length > 2) pick = moves[2];
-            else if (guard === 2 && moves.length > 1) pick = moves[1];
-          } else {
-            pick = moves[Math.min(guard % 3, moves.length - 1)];
+          var slotIdx = Math.min(3, existingCount + guard);
+          var ch = stepToChord(arc[slotIdx % arc.length]);
+          if (state.progression.length && state.progression[state.progression.length - 1].label === ch.label) {
+            ch = stepToChord(arc[(slotIdx + 1) % arc.length]);
           }
           var bts = rem >= 4 ? 4 : Math.max(1, rem);
           state.progression.push({
-            frets: pick.frets.slice(),
-            label: pick.labelEn,
+            frets: ch.frets,
+            label: ch.label,
             beats: bts,
             isRest: false
           });
-          state.compLastDeg = pick.targetDeg;
-          if (pick.targetKeyPc !== null) {
-            state.compCurrentKey = pick.targetKeyPc;
-            state.harmKeyIdx = pick.targetKeyPc;
-          }
+          state.compLastDeg = ch.deg;
+          guard++;
         }
         saveState(); renderAll();
-        toast(es ? 'Frase completada ✓' : 'Phrase completed ✓');
+        toast(es ? 'Frase completada con cadencia ✓' : 'Phrase completed ✓');
       }
 
       function generateFullSongBlueprint() {
@@ -4111,7 +4208,7 @@
           ? [
               { deg: 0 },
               { customOff: g.orange.off, customQual: g.orange.qual },
-              { customOff: g.red.off, customQual: g.red.qual },
+              { deg: 3 },
               { customOff: (home - bridgeKey + 19) % 12, customQual: '7' }
             ]
           : (g.bridge || [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]);
@@ -4141,10 +4238,9 @@
         state.compCurrentKey = home;
         state.harmKeyIdx = home;
         loadSectionIntoActive(secVerse.id);
-        state.accordions.progression = true;
         saveState();
         renderAll();
-        toast(es ? ('Maqueta ' + g.es + ': Verso + Coro + Puente ✓') : (g.en + ' blueprint ready ✓'));
+        toast(es ? ('Maqueta creada: Verso + Coro + Puente ✓') : ('Blueprint ready: Verse + Chorus + Bridge ✓'));
       }
       function renderHarmony(bd) {
         var es = state.uiLang === 'es';
@@ -4499,15 +4595,64 @@
         } else if (harmTab === 'composer') {
           if (typeof state.compHomeKey !== 'number') state.compHomeKey = state.harmKeyIdx;
           if (typeof state.compCurrentKey !== 'number') state.compCurrentKey = state.harmKeyIdx;
+          ensureSections();
 
-          // Card 1: Extensive Composition Settings (Genre, Mood, Mode, Home Key, Tuning, Capo, Voicings)
+          // CARD 1: Clean Setup + Artist Reference Search
           var cfgCard = mk('div', 'list-card');
-          cfgCard.appendChild(mk('strong', '', es ? '1. Ajustes de composición' : '1. Composition setup'));
+          cfgCard.appendChild(mk('strong', '', es ? '1. Estilo y referencia' : '1. Style & reference'));
 
-          // Genre selector (12 styles) + 1-tap Apply Sound button
+          var artInp = document.createElement('input');
+          artInp.type = 'text';
+          artInp.placeholder = es
+            ? '🔎 ¿A quién quieres sonar? (ej. Radiohead, Deftones, Cerati, Sui Generis...)'
+            : '🔎 Sound like an artist? (e.g. Radiohead, Deftones, Mac DeMarco...)';
+          artInp.value = compArtistQuery;
+          cfgCard.appendChild(artInp);
+
+          var artHitsBox = mk('div', 'artist-hits');
+          function fillArtistHits() {
+            while (artHitsBox.firstChild) artHitsBox.removeChild(artHitsBox.firstChild);
+            var q = (compArtistQuery || '').trim().toLowerCase();
+            if (!q) { artHitsBox.style.display = 'none'; return; }
+            var matches = ARTIST_PRESETS.filter(function (a) {
+              var hay = (a.name + ' ' + a.tags + ' ' + COMP_GENRES[a.genre].es + ' ' + COMP_GENRES[a.genre].en).toLowerCase();
+              return hay.indexOf(q) !== -1;
+            }).slice(0, 4);
+            artHitsBox.style.display = 'flex';
+            if (!matches.length) {
+              artHitsBox.appendChild(mk('div', 'mut', es ? 'Sin coincidencia directa — elige un género abajo.' : 'No direct match — pick a genre below.'));
+              return;
+            }
+            matches.forEach(function (a) {
+              var gObj = COMP_GENRES[a.genre] || COMP_GENRES.indie;
+              var mObj = COMP_MOODS[a.mood] || COMP_MOODS.melancholic;
+              var rowBtn = mk('button', 'artist-hit', '');
+              rowBtn.type = 'button';
+              var left = mk('div', '');
+              left.appendChild(mk('strong', '', a.name));
+              left.appendChild(mk('div', 'mut', gObj[state.uiLang] + ' · ' + mObj[state.uiLang]));
+              rowBtn.appendChild(left);
+              rowBtn.appendChild(mk('span', 'pill solid', es ? 'Usar ⚡' : 'Use ⚡'));
+              rowBtn.addEventListener('click', function () {
+                state.compMood = a.mood;
+                state.compMode = a.mode || 'song';
+                state.compLastDeg = mObj.startDeg;
+                compArtistQuery = '';
+                applyComposerGenreSetup(a.genre);
+              });
+              artHitsBox.appendChild(rowBtn);
+            });
+          }
+          artInp.addEventListener('input', function () {
+            compArtistQuery = artInp.value;
+            fillArtistHits();
+          });
+          fillArtistHits();
+          cfgCard.appendChild(artHitsBox);
+
+          // Clean Genre Dropdown (no artist names) + 1-tap Sound Setup
           var curGKey = (state.compGenre && COMP_GENRES[state.compGenre]) ? state.compGenre : 'indie';
           var curG = COMP_GENRES[curGKey];
-          cfgCard.appendChild(mk('span', 'mut', es ? 'Género / Referencia (' + Object.keys(COMP_GENRES).length + ' estilos):' : 'Genre / Reference (' + Object.keys(COMP_GENRES).length + ' styles):'));
           var gSelRow = mk('div', 'row-between');
           gSelRow.style.flexWrap = 'nowrap'; gSelRow.style.gap = '6px';
           var gSel = document.createElement('select');
@@ -4524,15 +4669,14 @@
             state.harmFlavor = COMP_GENRES[gSel.value].flavor;
             saveState(); renderAll();
           });
-          var bApplyG = mk('button', 'btn xs pri', es ? '⚡ Aplicar sonido' : '⚡ Apply sound');
+          var bApplyG = mk('button', 'btn xs pri', es ? '⚡ Sonido' : '⚡ Sound');
           bApplyG.type = 'button'; bApplyG.style.whiteSpace = 'nowrap'; bApplyG.style.flexShrink = '0';
           bApplyG.addEventListener('click', function () { applyComposerGenreSetup(curGKey); });
           gSelRow.appendChild(gSel); gSelRow.appendChild(bApplyG);
           cfgCard.appendChild(gSelRow);
           cfgCard.appendChild(mk('div', 'mut mono', es ? curG.dnaEs : curG.dnaEn));
 
-          // Mood / Emotion
-          cfgCard.appendChild(mk('span', 'mut', es ? 'Emoción / Vibra:' : 'Mood / Emotion:'));
+          // Compact Mood Chips
           var mRow = mk('div', 'row');
           Object.keys(COMP_MOODS).forEach(function (mkKey) {
             var mb = mk('button', 'btn xs' + ((state.compMood || 'melancholic') === mkKey ? ' active' : ''), COMP_MOODS[mkKey][state.uiLang]);
@@ -4546,29 +4690,15 @@
           });
           cfgCard.appendChild(mRow);
 
-          // Structure Mode: Song (4 bars) vs Progressive (Radiohead)
-          var modeRow = mk('div', 'opt-row');
-          modeRow.appendChild(mk('span', 'mut', es ? 'Estructura:' : 'Structure:'));
-          var mSeg = mk('div', 'seg seg-sq');
-          var bMd1 = mk('button', (state.compMode || 'song') === 'song' ? 'active' : '', es ? 'Canción (4 comp.)' : 'Song (4 bars)'); bMd1.type = 'button';
-          var bMd2 = mk('button', state.compMode === 'progressive' ? 'active' : '', es ? 'Progresivo (Libre)' : 'Progressive (Free)'); bMd2.type = 'button';
-          bMd1.addEventListener('click', function () { state.compMode = 'song'; saveState(); renderAll(); });
-          bMd2.addEventListener('click', function () { state.compMode = 'progressive'; saveState(); renderAll(); });
-          mSeg.appendChild(bMd1); mSeg.appendChild(bMd2);
-          modeRow.appendChild(mSeg);
-          cfgCard.appendChild(modeRow);
-
-          // Home Key + Voicing (Open / Barre)
-          var keyRow = mk('div', 'opt-row');
-          keyRow.appendChild(mk('span', 'mut', es ? 'Tono Casa:' : 'Home Key:'));
-          var keyActs = mk('div', 'row');
-          keyActs.style.flexWrap = 'nowrap';
+          // Compact Key + Mode + Voicing Row
+          var kmRow = mk('div', 'row-between');
+          kmRow.style.gap = '6px';
           var kSel = document.createElement('select');
           kSel.style.width = 'auto'; kSel.style.padding = '5px 8px'; kSel.style.fontSize = '12px';
           for (var kp = 0; kp < 12; kp++) {
             var kOpt = document.createElement('option');
             kOpt.value = String(kp);
-            kOpt.textContent = pcName(kp);
+            kOpt.textContent = (es ? 'Tono ' : 'Key ') + pcName(kp);
             if (state.compHomeKey === kp) kOpt.selected = true;
             kSel.appendChild(kOpt);
           }
@@ -4580,62 +4710,86 @@
             state.compLastDeg = (COMP_MOODS[state.compMood] || COMP_MOODS.melancholic).startDeg;
             saveState(); renderAll();
           });
-          keyActs.appendChild(kSel);
-          keyActs.appendChild(vSeg);
-          keyRow.appendChild(keyActs);
-          cfgCard.appendChild(keyRow);
-
-          // Tuning & Capo synced with Main Editor
-          var tcRow = mk('div', 'row-between');
-          tcRow.style.flexWrap = 'nowrap'; tcRow.style.gap = '6px';
-          var ctSel = document.createElement('select');
-          ctSel.style.width = 'auto'; ctSel.style.flex = '1 1 auto'; ctSel.style.padding = '5px 8px'; ctSel.style.fontSize = '11.5px';
-          Object.keys(MAIN_TUNINGS).forEach(function (tk) {
-            var opt = document.createElement('option');
-            opt.value = tk; opt.textContent = MAIN_TUNINGS[tk].name;
-            if ((state.mainTuning || 'standard') === tk) opt.selected = true;
-            ctSel.appendChild(opt);
-          });
-          ctSel.addEventListener('change', function () {
-            state.mainTuning = ctSel.value;
-            if (ctSel.value !== 'custom' && MAIN_TUNINGS[ctSel.value]) {
-              state.customOpenMidi = MAIN_TUNINGS[ctSel.value].midis.slice();
-            }
-            saveState(); renderAll();
-          });
-          var cCapoWrap = mk('div', 'row');
-          cCapoWrap.style.flexWrap = 'nowrap'; cCapoWrap.style.gap = '4px'; cCapoWrap.style.flexShrink = '0';
-          var bCm = mk('button', 'btn xs', '−'); bCm.type = 'button';
-          bCm.addEventListener('click', function () { state.capo = Math.max(0, (Number(state.capo) || 0) - 1); saveState(); renderAll(); });
-          var cCapoLbl = mk('span', 'pill', 'Capo ' + (Number(state.capo) || 0));
-          var bCp = mk('button', 'btn xs', '+'); bCp.type = 'button';
-          bCp.addEventListener('click', function () { state.capo = Math.min(12, (Number(state.capo) || 0) + 1); saveState(); renderAll(); });
-          cCapoWrap.appendChild(bCm); cCapoWrap.appendChild(cCapoLbl); cCapoWrap.appendChild(bCp);
-          tcRow.appendChild(ctSel); tcRow.appendChild(cCapoWrap);
-          cfgCard.appendChild(tcRow);
+          var mSeg = mk('div', 'seg seg-sq');
+          var bMd1 = mk('button', (state.compMode || 'song') === 'song' ? 'active' : '', es ? 'Canción 4c' : 'Song 4b'); bMd1.type = 'button';
+          var bMd2 = mk('button', state.compMode === 'progressive' ? 'active' : '', es ? 'Progresivo' : 'Prog'); bMd2.type = 'button';
+          bMd1.addEventListener('click', function () { state.compMode = 'song'; saveState(); renderAll(); });
+          bMd2.addEventListener('click', function () { state.compMode = 'progressive'; saveState(); renderAll(); });
+          mSeg.appendChild(bMd1); mSeg.appendChild(bMd2);
+          kmRow.appendChild(kSel); kmRow.appendChild(mSeg); kmRow.appendChild(vSeg);
+          cfgCard.appendChild(kmRow);
           bd.appendChild(cfgCard);
 
-          // Card 2: Phrase Status (Anti-Spaghetti Bar Counter + Home Key Status + 1-Click Generators)
+          // CARD 2: Live Song Strip right here (so you always see where chords go!)
           var stCard = mk('div', 'list-card');
           var tBeats = totalBeats(state.progression);
           var barsDone = Math.round((tBeats / 4) * 10) / 10;
-          var stHdr = mk('div', 'row-between');
           var isMod = state.compCurrentKey !== state.compHomeKey;
+
+          var stHdr = mk('div', 'row-between');
           stHdr.appendChild(mk('strong', '', es
-            ? ('Tono actual: ' + pcName(state.compCurrentKey) + (isMod ? ' · Casa: ' + pcName(state.compHomeKey) : ' (En Casa)'))
-            : ('Current key: ' + pcName(state.compCurrentKey) + (isMod ? ' · Home: ' + pcName(state.compHomeKey) : ' (At Home)'))));
-          var barPill = mk('span', 'pill' + (state.compMode === 'song' && barsDone >= 4 ? ' solid' : ''),
-            state.compMode === 'song'
-              ? ((es ? 'Compás ' : 'Bar ') + barsDone + '/4 · ' + tBeats + 't')
-              : ((es ? 'Compás ' : 'Bar ') + barsDone + ' · ' + (es ? 'Libre' : 'Free')));
-          stHdr.appendChild(barPill);
+            ? ('2. Tu maqueta' + (isMod ? ' · En ' + pcName(state.compCurrentKey) + ' (Casa: ' + pcName(state.compHomeKey) + ')' : ' (' + pcName(state.compHomeKey) + ')'))
+            : ('2. Your sketch' + (isMod ? ' · In ' + pcName(state.compCurrentKey) + ' (Home: ' + pcName(state.compHomeKey) + ')' : ' (' + pcName(state.compHomeKey) + ')'))));
+          stHdr.appendChild(mk('span', 'pill' + (state.compMode === 'song' && barsDone >= 4 ? ' solid' : ''),
+            state.compMode === 'song' ? (barsDone + '/4 comp.') : (barsDone + ' comp.')));
           stCard.appendChild(stHdr);
 
-          if (state.compMode === 'song' && barsDone >= 4) {
-            stCard.appendChild(mk('div', 'mut', es
-              ? '✓ Frase de 4 compases lista. Ideal para reproducir, duplicar o abrir una sección nueva (Coro / Puente).'
-              : '✓ 4-bar phrase complete. Great moment to loop or start a new section (Chorus / Bridge).'));
+          var cSecBar = mk('div', 'sec-bar');
+          state.sections.forEach(function (sc) {
+            var isAct = sc.id === state.activeSectionId;
+            var chp = mk('button', 'sec-chip' + (isAct ? ' active' : ''), sc.name);
+            chp.type = 'button';
+            chp.addEventListener('click', function () {
+              if (sc.id === state.activeSectionId) return;
+              loadSectionIntoActive(sc.id);
+              renderAll();
+            });
+            cSecBar.appendChild(chp);
+          });
+          stCard.appendChild(cSecBar);
+
+          var cStrip = mk('div', 'comp-strip');
+          if (!state.progression.length) {
+            cStrip.appendChild(mk('span', 'mut', es ? 'Vacío · Pica "+" abajo o genera una maqueta.' : 'Empty · Tap "+" below or generate a blueprint.'));
+          } else {
+            state.progression.forEach(function (ch, cIdx) {
+              var isPl = seqPlaying && !seqInCount && seqStepIdx === cIdx;
+              var pill = mk('button', 'comp-chip' + (isPl ? ' playing' : ''), '');
+              pill.type = 'button';
+              pill.appendChild(mk('span', '', translateChordLabel(ch.label)));
+              pill.appendChild(mk('span', 'mut', fmtBeats(ch.beats)));
+              pill.addEventListener('click', function () {
+                if (!ch.isRest && ch.label !== 'Silencio') loadChordToEditor(ch.frets);
+              });
+              cStrip.appendChild(pill);
+            });
           }
+          stCard.appendChild(cStrip);
+
+          var qBar = mk('div', 'row');
+          qBar.style.flexWrap = 'nowrap'; qBar.style.gap = '6px';
+          var bQPlay = mk('button', 'btn xs' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? '■ Stop' : (es ? '▶ Escuchar' : '▶ Play'));
+          bQPlay.type = 'button'; bQPlay.style.flex = '1 1 auto';
+          bQPlay.addEventListener('click', function () { if (seqPlaying) stopSequencer(); else startSequencer(); });
+          var bQUndo = mk('button', 'btn xs', '↶');
+          bQUndo.type = 'button'; bQUndo.disabled = !state.progression.length;
+          bQUndo.title = es ? 'Quitar último acorde' : 'Remove last chord';
+          bQUndo.addEventListener('click', function () {
+            if (!state.progression.length) return;
+            state.progression.pop();
+            saveState(); renderAll();
+          });
+          var bQClr = mk('button', 'btn xs', '🗑');
+          bQClr.type = 'button'; bQClr.disabled = !state.progression.length;
+          bQClr.addEventListener('click', function () {
+            stopSequencer();
+            state.progression = [];
+            state.compCurrentKey = state.compHomeKey;
+            state.harmKeyIdx = state.compHomeKey;
+            saveState(); renderAll();
+          });
+          qBar.appendChild(bQPlay); qBar.appendChild(bQUndo); qBar.appendChild(bQClr);
+          stCard.appendChild(qBar);
 
           var genActs = mk('div', 'grid-2');
           var bCompPhrase = mk('button', 'btn sm', es ? '✨ Completar 4 comp.' : '✨ Complete 4 bars'); bCompPhrase.type = 'button';
@@ -4644,36 +4798,14 @@
           bGenSong.addEventListener('click', generateFullSongBlueprint);
           genActs.appendChild(bCompPhrase); genActs.appendChild(bGenSong);
           stCard.appendChild(genActs);
-
-          if (state.progression.length) {
-            var qPlayRow = mk('div', 'row-between');
-            var pSummary = state.progression.map(function (c) { return translateChordLabel(c.label); }).join(' → ');
-            var pSumEl = mk('span', 'mut mono', pSummary.length > 42 ? pSummary.slice(0, 42) + '…' : pSummary);
-            var bQPlay = mk('button', 'btn xs' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? '■ Stop' : (es ? '▶ Escuchar' : '▶ Play')); bQPlay.type = 'button';
-            bQPlay.addEventListener('click', function () { if (seqPlaying) stopSequencer(); else startSequencer(); });
-            qPlayRow.appendChild(pSumEl); qPlayRow.appendChild(bQPlay);
-            stCard.appendChild(qPlayRow);
-          }
           bd.appendChild(stCard);
 
-          // Card 3: 5-Color Traffic Light Suggestions
+          // CARD 3: Minimalist 1-Line 5-Color Traffic Light
           var mvCard = mk('div', 'list-card');
-          mvCard.appendChild(mk('strong', '', es ? '2. Semáforo armónico (siguiente acorde)' : '2. Harmonic traffic light (next chord)'));
-
-          var leg = mk('div', 'comp-legend');
-          [
-            ['green',  es ? '● Seguro' : '● Safe'],
-            ['yellow', es ? '● Color' : '● Color'],
-            ['orange', es ? '● Atrevido' : '● Bold'],
-            ['red',    es ? '● Radical' : '● Radical'],
-            ['purple', es ? '● Portal (Tono)' : '● Portal (Key)']
-          ].forEach(function (lg) {
-            leg.appendChild(mk('span', 'comp-badge lvl-' + lg[0], lg[1]));
-          });
-          mvCard.appendChild(leg);
+          mvCard.appendChild(mk('strong', '', es ? '3. Semáforo (toca para oír · + agrega)' : '3. Traffic light (tap to hear · + adds)'));
 
           var levelNames = {
-            home:   es ? '🏠 Volver a Casa' : '🏠 Return Home',
+            home:   es ? '🏠 Casa' : '🏠 Home',
             green:  es ? 'Seguro' : 'Safe',
             yellow: es ? 'Color' : 'Color',
             orange: es ? 'Atrevido' : 'Bold',
@@ -4684,20 +4816,20 @@
           var cMoves = getComposerMoves();
           cMoves.forEach(function (mv) {
             var item = mk('div', 'comp-move lvl-' + mv.level);
-            var mini = mk('div', 'comp-mini');
-            mini.appendChild(renderMiniSVG(mv.frets, false));
-            mini.addEventListener('click', function () { loadChordToEditor(mv.frets); });
-
             var mid = mk('div', 'chess-l');
             var topLine = mk('div', 'row');
             topLine.style.gap = '6px';
             topLine.appendChild(mk('strong', '', translateChordLabel(mv.labelEn)));
             topLine.appendChild(mk('span', 'comp-badge lvl-' + mv.level, levelNames[mv.level] + ' · ' + mv.roman));
+            topLine.appendChild(mk('span', 'mut', es ? mv.roleEs : mv.roleEn));
             mid.appendChild(topLine);
-            mid.appendChild(mk('span', 'mut', es ? mv.roleEs : mv.roleEn));
-            mid.addEventListener('click', function () { playChord(mv.frets, 0.95, false); });
+            mid.addEventListener('click', function () {
+              loadChordToEditor(mv.frets);
+            });
 
-            var bAdd = mk('button', 'btn xs pri', '+ Prog'); bAdd.type = 'button';
+            var bAdd = mk('button', 'btn xs pri', '+');
+            bAdd.type = 'button';
+            bAdd.style.minWidth = '34px';
             bAdd.addEventListener('click', function () {
               playChord(mv.frets, 0.95, false);
               state.progression.push({ frets: mv.frets.slice(), label: mv.labelEn, beats: 4, isRest: false });
@@ -4708,15 +4840,13 @@
               }
               saveState(); renderAll();
               if (mv.level === 'purple') {
-                toast((es ? 'Portal a ' : 'Jumped to ') + pcName(mv.targetKeyPc) + ' 🟣');
+                toast((es ? 'Tono cambiado a ' : 'Key shifted to ') + pcName(mv.targetKeyPc) + ' 🟣');
               } else if (mv.level === 'home') {
                 toast((es ? 'De vuelta a Casa (' : 'Back Home (') + pcName(mv.targetKeyPc) + ') 🏠');
-              } else {
-                toast('+ ' + translateChordLabel(mv.labelEn));
               }
             });
 
-            item.appendChild(mini); item.appendChild(mid); item.appendChild(bAdd);
+            item.appendChild(mid); item.appendChild(bAdd);
             mvCard.appendChild(item);
           });
           bd.appendChild(mvCard);
