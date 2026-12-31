@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.13</title>
+  <title>Gen Lab — v5.6.15</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.13</span>
+          <span class="ver-pill">v5.6.15</span>
         </div>
       </div>
       <div class="top-acts">
@@ -448,9 +448,10 @@
         <button type="button" class="btn sm" id="btnFretUp">▲ +1 traste</button>
       </div>
 
-      <div class="row-between" style="background:#0a0a0a;border:1px solid var(--border);border-radius:11px;padding:6px 10px;">
-        <span class="mut mono" id="capoMainLbl">Capo 0 (Estándar)</span>
-        <div class="row" style="flex-wrap:nowrap;gap:5px;">
+      <div class="row-between" style="background:#0a0a0a;border:1px solid var(--border);border-radius:11px;padding:6px 8px;gap:6px;flex-wrap:nowrap;">
+        <select id="mainTuningSel" style="width:auto;min-width:110px;max-width:155px;padding:5px 8px;font-size:11.5px;border-radius:8px;flex:1 1 auto;"></select>
+        <div class="row" style="flex-wrap:nowrap;gap:4px;flex-shrink:0;">
+          <span class="mut mono" id="capoMainLbl" style="font-size:11px;white-space:nowrap;">Capo 0</span>
           <button type="button" class="btn xs" id="btnCapoDown">−</button>
           <button type="button" class="btn xs" id="btnCapoReset">0</button>
           <button type="button" class="btn xs" id="btnCapoUp">+</button>
@@ -482,7 +483,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.13 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.15 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -496,6 +497,23 @@
         <button type="button" class="btn xs" id="btnCloseOrder">✕</button>
       </div>
       <div id="orderList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- CUSTOM STRING TUNING MODAL -->
+  <div class="modal-bg" id="stringTuneModal">
+    <div class="modal-box">
+      <div class="row-between">
+        <strong id="strTuneTitle">Afinar cuerda</strong>
+        <button type="button" class="btn xs" id="btnCloseStrTune">✕</button>
+      </div>
+      <div class="row-between">
+        <button type="button" class="btn sm" id="btnStrTuneDown">♭ −1 st</button>
+        <span class="pill solid" id="strTuneCurNote" style="font-size:14px;padding:4px 12px;">E2</span>
+        <button type="button" class="btn sm" id="btnStrTuneUp">♯ +1 st</button>
+      </div>
+      <div id="strTuneNotesGrid" class="row" style="justify-content:center;gap:6px;"></div>
+      <button type="button" class="btn sm" id="btnStrTuneReset">Restaurar estándar</button>
     </div>
   </div>
 
@@ -527,6 +545,26 @@
       var DEFAULT_ORDER = ['progression', 'harmony', 'mic', 'library', 'amp', 'options', 'utils'];
 
       var OPEN_MIDI = [40, 45, 50, 55, 59, 64]; // E2 A2 D3 G3 B3 E4
+      var MAIN_TUNINGS = {
+        standard: { name: 'Standard (E)',  midis: [40, 45, 50, 55, 59, 64] },
+        halfdown: { name: '½ tono (Eb)',   midis: [39, 44, 49, 54, 58, 63] },
+        dropd:    { name: 'Drop D',        midis: [38, 45, 50, 55, 59, 64] },
+        dstand:   { name: 'D Standard',    midis: [38, 43, 48, 53, 57, 62] },
+        openg:    { name: 'Open G',        midis: [38, 43, 50, 55, 59, 62] },
+        opend:    { name: 'Open D',        midis: [38, 45, 50, 54, 57, 62] },
+        dadgad:   { name: 'DADGAD',        midis: [38, 45, 50, 55, 57, 62] },
+        custom:   { name: 'Custom',        midis: null }
+      };
+      var editingStringIdx = -1;
+      function getOpenMidi() {
+        if (state && state.mainTuning && state.mainTuning !== 'custom' && MAIN_TUNINGS[state.mainTuning]) {
+          return MAIN_TUNINGS[state.mainTuning].midis;
+        }
+        if (state && Array.isArray(state.customOpenMidi) && state.customOpenMidi.length === 6) {
+          return state.customOpenMidi;
+        }
+        return OPEN_MIDI;
+      }
       var STR_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
       var NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
       var NOTES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -544,6 +582,8 @@
           frets: [null, null, null, null, null, null],
           baseFret: 1,
           capo: 0,
+          mainTuning: 'standard',
+          customOpenMidi: [40, 45, 50, 55, 59, 64],
           notation: 'en',
           showFretString: false,
           enharmonic: 'auto',
@@ -880,7 +920,8 @@
         var midis = [];
         for (var s = 0; s < 6; s++) {
           var f = frets[s];
-          if (f !== null && f !== undefined && f >= 0) midis.push(OPEN_MIDI[s] + f + capoOff);
+          var om = getOpenMidi();
+          if (f !== null && f !== undefined && f >= 0) midis.push(om[s] + f + capoOff);
         }
         if (!midis.length) return { en: '—', es: '—', root: -1, sub: '' };
         midis.sort(function (a, b) { return a - b; });
@@ -1017,7 +1058,8 @@
         var notes = [];
         for (var s = 0; s < 6; s++) {
           var f = frets[s];
-          if (f !== null && f !== undefined && f >= 0) notes.push(OPEN_MIDI[s] + f + capoOff);
+          var om = getOpenMidi();
+          if (f !== null && f !== undefined && f >= 0) notes.push(om[s] + f + capoOff);
         }
         if (!notes.length) return;
         if (upStrum) notes.reverse();
@@ -1596,18 +1638,41 @@
             gTop.addEventListener('click', function () {
               pushUndo();
               state.frets[strIdx] = (state.frets[strIdx] === 0) ? -1 : 0;
-              if (state.soundOnTap && state.frets[strIdx] === 0) playMidiNote(OPEN_MIDI[strIdx] + (Number(state.capo) || 0), 0, 0.9, 0.85);
+              if (state.soundOnTap && state.frets[strIdx] === 0) playMidiNote(getOpenMidi()[strIdx] + (Number(state.capo) || 0), 0, 0.9, 0.85);
               saveState(); renderAll();
             });
             svg.appendChild(gTop);
           })(s, sx);
 
-          var sl = svgEl('text', {
-            x: sx, y: y0 + dy * 5 + 22, fill: '#888888',
-            'font-size': '12', 'font-family': 'monospace', 'text-anchor': 'middle'
-          });
-          sl.textContent = STR_LABELS[s];
-          svg.appendChild(sl);
+          (function (strIdx, cx) {
+            var curM = getOpenMidi()[strIdx];
+            var isMod = curM !== OPEN_MIDI[strIdx];
+            var cyLbl = y0 + dy * 5 + 19;
+            var gBot = svgEl('g', { style: 'cursor:pointer;' });
+            gBot.appendChild(svgEl('circle', {
+              cx: cx, cy: cyLbl, r: 12,
+              fill: isMod ? '#ffffff' : '#161616',
+              stroke: isMod ? '#ffffff' : '#3f3f3f',
+              'stroke-width': 1.4
+            }));
+            var noteStr = pcName(curM % 12);
+            if (strIdx === 5 && state.notation === 'en' && noteStr === 'E') noteStr = 'e';
+            var sl = svgEl('text', {
+              x: cx, y: cyLbl + 4,
+              fill: isMod ? '#0a0a0a' : '#d4d4d4',
+              'font-size': noteStr.length > 2 ? '8.5' : '10.5',
+              'font-family': 'monospace',
+              'font-weight': '700',
+              'text-anchor': 'middle',
+              style: 'pointer-events:none;'
+            });
+            sl.textContent = noteStr;
+            gBot.appendChild(sl);
+            gBot.addEventListener('click', function () {
+              openStringTuneModal(strIdx);
+            });
+            svg.appendChild(gBot);
+          })(s, sx);
         }
 
         // Optional Ghost Chord Overlay from Open Chords
@@ -1660,14 +1725,14 @@
               hit.addEventListener('click', function () {
                 pushUndo();
                 state.frets[strIdx] = isOn ? null : absFret;
-                if (state.soundOnTap && !isOn) playMidiNote(OPEN_MIDI[strIdx] + absFret + (Number(state.capo) || 0), 0, 0.9, 0.85);
+                if (state.soundOnTap && !isOn) playMidiNote(getOpenMidi()[strIdx] + absFret + (Number(state.capo) || 0), 0, 0.9, 0.85);
                 saveState(); renderAll();
               });
               svg.appendChild(hit);
 
               if (isOn) {
                 svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 12.5, fill: '#ffffff', style: 'pointer-events:none;' }));
-                var midi = OPEN_MIDI[strIdx] + absFret + (Number(state.capo) || 0);
+                var midi = getOpenMidi()[strIdx] + absFret + (Number(state.capo) || 0);
                 var lbl = state.displayMode === 'intervals' && det.root >= 0
                   ? INTERVALS[(midi % 12 - det.root + 12) % 12]
                   : pcName(midi % 12);
@@ -2227,7 +2292,7 @@
         for (var s = 0; s < 6; s++) {
           var f = targetFrets[s];
           if (f !== null && f !== undefined && f >= 0) {
-            var p = (OPEN_MIDI[s] + f + (Number(state.capo) || 0)) % 12;
+            var p = (getOpenMidi()[s] + f + (Number(state.capo) || 0)) % 12;
             if (targetPcs.indexOf(p) === -1) targetPcs.push(p);
           }
         }
@@ -3530,6 +3595,8 @@
             { title: 'C/B',  frets: [-1, 2, 2, 0, 1, 0] },
             { title: 'C/G',  frets: [3, 3, 2, 0, 1, 0] },
             { title: 'C/E',  frets: [0, 3, 2, 0, 1, 0] },
+            { title: 'C9/E', frets: [0, 3, 2, 3, 3, 0] },
+            { title: 'C9/G', frets: [3, 3, 2, 3, 3, 0] },
             { title: 'Am/G', frets: [3, 0, 2, 2, 1, 0] }
           ],
           2: [ // D
@@ -4077,9 +4144,11 @@
           bd.appendChild(tCard);
 
           var refRow = mk('div', 'grid-3');
-          ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'].forEach(function (rn, idx) {
+          getOpenMidi().forEach(function (mVal, idx) {
+            var oct = Math.floor(mVal / 12) - 1;
+            var rn = pcName(mVal % 12) + String(oct);
             var rb = mk('button', 'btn sm', rn); rb.type = 'button';
-            rb.addEventListener('click', function () { playMidiNote(OPEN_MIDI[idx], 0, 1.5, 0.9); });
+            rb.addEventListener('click', function () { playMidiNote(mVal, 0, 1.5, 0.9); });
             refRow.appendChild(rb);
           });
           bd.appendChild(refRow);
@@ -4553,9 +4622,18 @@
         $('baseFretLbl').textContent = (es ? 'Traste ' : 'Fret ') + state.baseFret;
         var cp = Number(state.capo) || 0;
         if ($('capoMainLbl')) {
-          $('capoMainLbl').textContent = cp === 0
-            ? (es ? 'Capo 0 (Estándar)' : 'Capo 0 (Standard)')
-            : ('Capo ' + cp + ' (+' + cp + (es ? ' semitonos)' : ' semitones)'));
+          $('capoMainLbl').textContent = 'Capo ' + cp;
+        }
+        var tSel = $('mainTuningSel');
+        if (tSel) {
+          while (tSel.firstChild) tSel.removeChild(tSel.firstChild);
+          Object.keys(MAIN_TUNINGS).forEach(function (tk) {
+            var opt = document.createElement('option');
+            opt.value = tk;
+            opt.textContent = MAIN_TUNINGS[tk].name;
+            if ((state.mainTuning || 'standard') === tk) opt.selected = true;
+            tSel.appendChild(opt);
+          });
         }
         if ($('btnCapoDown')) $('btnCapoDown').disabled = cp <= 0;
         if ($('btnCapoUp')) $('btnCapoUp').disabled = cp >= 12;
@@ -4656,6 +4734,44 @@
         if (newSec && prevSecScroll > 0) newSec.scrollLeft = prevSecScroll;
       }
 
+      function openStringTuneModal(strIdx) {
+        editingStringIdx = strIdx;
+        renderStringTuneModal();
+        $('stringTuneModal').classList.add('open');
+      }
+
+      function renderStringTuneModal() {
+        if (editingStringIdx < 0 || editingStringIdx > 5) return;
+        var es = state.uiLang === 'es';
+        var om = getOpenMidi();
+        var curM = om[editingStringIdx];
+        var oct = Math.floor(curM / 12) - 1;
+        var strNum = 6 - editingStringIdx;
+        $('strTuneTitle').textContent = (es ? 'Cuerda ' : 'String ') + strNum + ' (' + STR_LABELS[editingStringIdx] + ')';
+        $('strTuneCurNote').textContent = pcName(curM % 12) + String(oct);
+        $('btnStrTuneReset').textContent = es ? 'Restaurar estándar (' + pcName(OPEN_MIDI[editingStringIdx] % 12) + ')' : 'Reset standard (' + pcName(OPEN_MIDI[editingStringIdx] % 12) + ')';
+
+        var grid = $('strTuneNotesGrid');
+        while (grid.firstChild) grid.removeChild(grid.firstChild);
+        for (var pc = 0; pc < 12; pc++) {
+          (function (p) {
+            var isAct = (curM % 12) === p;
+            var nb = mk('button', 'btn xs' + (isAct ? ' active' : ''), pcName(p));
+            nb.type = 'button';
+            nb.addEventListener('click', function () {
+              var cur = getOpenMidi().slice();
+              var diff = ((p - (cur[editingStringIdx] % 12) + 18) % 12) - 6;
+              var nextM = Math.max(28, Math.min(76, cur[editingStringIdx] + diff));
+              cur[editingStringIdx] = nextM;
+              state.customOpenMidi = cur;
+              state.mainTuning = 'custom';
+              playMidiNote(nextM + (Number(state.capo) || 0), 0, 1.0, 0.9);
+              saveState(); renderAll(); renderStringTuneModal();
+            });
+            grid.appendChild(nb);
+          })(pc);
+        }
+      }
       function bindEvents() {
         $('uiLangSeg').addEventListener('click', function (e) {
           var l = e.target.getAttribute('data-lang');
@@ -4667,8 +4783,47 @@
         });
         $('btnOrder').addEventListener('click', function () { renderOrderModal(); $('orderModal').classList.add('open'); });
         $('btnCloseOrder').addEventListener('click', function () { $('orderModal').classList.remove('open'); });
-        $('btnFretDown').addEventListener('click', function () { if (state.baseFret > 1) { state.baseFret--; saveState(); renderAll(); } });
-        $('btnFretUp').addEventListener('click', function () { if (state.baseFret < 12) { state.baseFret++; saveState(); renderAll(); } });
+        function shiftPlacedChord(delta) {
+          var fretted = [];
+          for (var s = 0; s < 6; s++) {
+            var f = state.frets[s];
+            if (f !== null && f !== undefined && f > 0) fretted.push(f);
+          }
+          if (!fretted.length) {
+            var nb = Math.max(1, Math.min(12, state.baseFret + delta));
+            if (nb !== state.baseFret) { state.baseFret = nb; saveState(); renderAll(); }
+            return;
+          }
+          var minF = Math.min.apply(null, fretted);
+          var maxF = Math.max.apply(null, fretted);
+          if (delta < 0 && minF <= 1) {
+            toast(state.uiLang === 'es' ? 'Ya está en el traste 1' : 'Already at fret 1');
+            return;
+          }
+          if (delta > 0 && maxF >= 15) {
+            toast(state.uiLang === 'es' ? 'Límite de traste alcanzado' : 'Max fret reached');
+            return;
+          }
+          pushUndo();
+          for (var i = 0; i < 6; i++) {
+            var fv = state.frets[i];
+            if (fv !== null && fv !== undefined && fv > 0) {
+              state.frets[i] = fv + delta;
+            }
+          }
+          var newMin = minF + delta;
+          var newMax = maxF + delta;
+          if (newMin < state.baseFret) {
+            state.baseFret = Math.max(1, newMin);
+          } else if (newMax > state.baseFret + 4) {
+            state.baseFret = Math.min(12, newMax - 4);
+          }
+          if (state.soundOnTap) playChord(state.frets, 0.95, false);
+          saveState();
+          renderAll();
+        }
+        $('btnFretDown').addEventListener('click', function () { shiftPlacedChord(-1); });
+        $('btnFretUp').addEventListener('click', function () { shiftPlacedChord(1); });
         $('btnCapoDown').addEventListener('click', function () {
           state.capo = Math.max(0, (Number(state.capo) || 0) - 1);
           saveState(); renderAll();
@@ -4680,6 +4835,45 @@
         $('btnCapoReset').addEventListener('click', function () {
           state.capo = 0;
           saveState(); renderAll();
+        });
+        $('mainTuningSel').addEventListener('change', function () {
+          var v = $('mainTuningSel').value;
+          state.mainTuning = v;
+          if (v !== 'custom' && MAIN_TUNINGS[v]) {
+            state.customOpenMidi = MAIN_TUNINGS[v].midis.slice();
+          }
+          saveState(); renderAll();
+        });
+        $('btnCloseStrTune').addEventListener('click', function () {
+          $('stringTuneModal').classList.remove('open');
+        });
+        $('btnStrTuneDown').addEventListener('click', function () {
+          if (editingStringIdx < 0) return;
+          var cur = getOpenMidi().slice();
+          cur[editingStringIdx] = Math.max(28, cur[editingStringIdx] - 1);
+          state.customOpenMidi = cur;
+          state.mainTuning = 'custom';
+          playMidiNote(cur[editingStringIdx] + (Number(state.capo) || 0), 0, 1.0, 0.9);
+          saveState(); renderAll(); renderStringTuneModal();
+        });
+        $('btnStrTuneUp').addEventListener('click', function () {
+          if (editingStringIdx < 0) return;
+          var cur = getOpenMidi().slice();
+          cur[editingStringIdx] = Math.min(76, cur[editingStringIdx] + 1);
+          state.customOpenMidi = cur;
+          state.mainTuning = 'custom';
+          playMidiNote(cur[editingStringIdx] + (Number(state.capo) || 0), 0, 1.0, 0.9);
+          saveState(); renderAll(); renderStringTuneModal();
+        });
+        $('btnStrTuneReset').addEventListener('click', function () {
+          if (editingStringIdx < 0) return;
+          var cur = getOpenMidi().slice();
+          cur[editingStringIdx] = OPEN_MIDI[editingStringIdx];
+          state.customOpenMidi = cur;
+          var isStd = cur.every(function (v, idx) { return v === OPEN_MIDI[idx]; });
+          state.mainTuning = isStd ? 'standard' : 'custom';
+          playMidiNote(cur[editingStringIdx] + (Number(state.capo) || 0), 0, 1.0, 0.9);
+          saveState(); renderAll(); renderStringTuneModal();
         });
         $('btnSaveChord').addEventListener('click', function () {
           var det = detectChord(state.frets);
