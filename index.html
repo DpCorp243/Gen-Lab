@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.6</title>
+  <title>Gen Lab — v5.6.8</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.6</span>
+          <span class="ver-pill">v5.6.8</span>
         </div>
       </div>
       <div class="top-acts">
@@ -473,7 +473,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.6 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.8 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -515,7 +515,7 @@
 
       var SVG_NS = 'http://www.w3.org/2000/svg';
       var STORE_KEY = 'gen_lab_state_v562_70bpm';
-      var DEFAULT_ORDER = ['progression', 'harmony', 'mic', 'library', 'openchords', 'amp', 'options', 'utils'];
+      var DEFAULT_ORDER = ['progression', 'harmony', 'mic', 'library', 'amp', 'options', 'utils'];
 
       var OPEN_MIDI = [40, 45, 50, 55, 59, 64]; // E2 A2 D3 G3 B3 E4
       var STR_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -551,6 +551,7 @@
           bpm: 70,
           harmKeyIdx: 0,
           harmFlavor: 'basic',
+          harmVoicing: 'open',
           harmSelDeg: 0,
           strumPattern: '1x',
           drumOn: false,
@@ -612,7 +613,7 @@
       var undoStack = [], redoStack = [];
 
       /* HARMONY & CAGED RUNTIME STATE */
-      var harmTab = 'circle';
+      var harmTab = 'circle'; // 'circle' | 'caged' | 'voicings'
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
 
       /* SEQUENCER & LIVE MAQUETA RUNTIME STATE */
@@ -1735,12 +1736,33 @@
         var q = table[degIdx];
         var rPc = (keyPc + SCALE[degIdx]) % 12;
         var suf = q === 'maj' ? '' : q;
+        var lblEn = pcName(rPc, 'en') + suf;
+        var fretsOut = null;
+        if (state.harmVoicing !== 'barre' && typeof OPEN_CHORDS === 'object' && OPEN_CHORDS) {
+          var openMap = {
+            maj: 'maj',
+            m: 'min',
+            '7': '7',
+            maj7: 'maj7',
+            m7: 'm7'
+          };
+          var cat = openMap[q];
+          if (cat && Array.isArray(OPEN_CHORDS[cat])) {
+            for (var oi = 0; oi < OPEN_CHORDS[cat].length; oi++) {
+              if (OPEN_CHORDS[cat][oi].label === lblEn) {
+                fretsOut = OPEN_CHORDS[cat][oi].frets.slice();
+                break;
+              }
+            }
+          }
+        }
+        if (!fretsOut) fretsOut = buildMovableVoicing(rPc, q);
         return {
           roman: ROMANS[degIdx],
           rootPc: rPc,
           qual: q,
-          labelEn: pcName(rPc, 'en') + suf,
-          frets: buildMovableVoicing(rPc, q)
+          labelEn: lblEn,
+          frets: fretsOut
         };
       }
 
@@ -3001,9 +3023,14 @@
         });
         bd.appendChild(makeSubWindow('timeline', es ? 'Línea de tiempo' : 'Timeline', null, tlStrip, es));
 
-        // Sequencer Footer Actions + NEW "Guardar en proyecto"
+        // Sequencer Footer Actions (single row: Save + Practice + Clear)
         var foot = mk('div', 'row');
-        var bSaveP = mk('button', 'btn sm' + (seqSaveOpen ? ' active' : ' pri'), es ? '💾 Guardar en proyecto' : '💾 Save to project'); bSaveP.type = 'button';
+        foot.style.flexWrap = 'nowrap';
+        foot.style.overflowX = 'auto';
+        foot.style.webkitOverflowScrolling = 'touch';
+        foot.style.gap = '6px';
+        var bSaveP = mk('button', 'btn xs' + (seqSaveOpen ? ' active' : ' pri'), es ? '💾 Guardar' : '💾 Save');
+        bSaveP.type = 'button'; bSaveP.style.whiteSpace = 'nowrap'; bSaveP.style.flex = '0 0 auto';
         bSaveP.addEventListener('click', function () {
           seqSaveOpen = !seqSaveOpen;
           if (seqSaveOpen && !seqSaveTargetId && state.projects.length) {
@@ -3011,7 +3038,8 @@
           }
           renderAll();
         });
-        var bPrac = mk('button', 'btn sm', es ? '▶ Practicar secuencia' : '▶ Practice sequence'); bPrac.type = 'button';
+        var bPrac = mk('button', 'btn xs', es ? '▶ Practicar secuencia' : '▶ Practice sequence');
+        bPrac.type = 'button'; bPrac.style.whiteSpace = 'nowrap'; bPrac.style.flex = '1 1 auto';
         bPrac.addEventListener('click', function () {
           stopSequencer(); stopLiveMaqueta(true);
           state.accordions.mic = true; micTab = 'practice'; pracMode = 'timed'; pracFinished = false; pracIdx = 0;
@@ -3019,7 +3047,8 @@
           var el = document.querySelector('.mod-card[data-mod-id="mic"]');
           if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
-        var bClr = mk('button', 'btn sm', es ? 'Limpiar' : 'Clear'); bClr.type = 'button';
+        var bClr = mk('button', 'btn xs', es ? 'Limpiar' : 'Clear');
+        bClr.type = 'button'; bClr.style.whiteSpace = 'nowrap'; bClr.style.flex = '0 0 auto';
         bClr.addEventListener('click', function () { stopSequencer(); stopLiveMaqueta(false); state.progression = []; saveState(); renderAll(); });
         foot.appendChild(bSaveP); foot.appendChild(bPrac); foot.appendChild(bClr);
         bd.appendChild(foot);
@@ -3122,15 +3151,131 @@
           ' A ' + rIn + ' ' + rIn + ' 0 0 0 ' + p4.x.toFixed(2) + ' ' + p4.y.toFixed(2) + ' Z';
       }
 
+      function getChordInversions(frets) {
+        var active = [];
+        for (var s = 0; s < 6; s++) {
+          var f = frets[s];
+          if (f !== null && f !== undefined && f >= 0) {
+            active.push({ s: s, f: f, midi: OPEN_MIDI[s] + f });
+          }
+        }
+        if (active.length < 2) return [];
+        var pcs = [];
+        active.forEach(function (n) { var p = n.midi % 12; if (pcs.indexOf(p) === -1) pcs.push(p); });
+        var results = [];
+        var seen = {};
+        function fSig(arr) { return arr.map(function (v) { return v < 0 ? 'x' : String(v); }).join('-'); }
+
+        // Walking bass options on the lowest active string (and adjacent strings)
+        var baseStr = active[0].s;
+        var baseFret = active[0].f;
+        for (var delta = -3; delta <= 3; delta++) {
+          if (delta === 0) continue;
+          var nf = baseFret + delta;
+          if (nf < 0 || nf > 12) continue;
+          var copy = frets.map(function (v) { return (v === null || v === undefined) ? -1 : v; });
+          copy[baseStr] = nf;
+          var det = detectChord(copy);
+          var sig = fSig(copy);
+          if (!seen[sig] && det.en !== '—') {
+            seen[sig] = true;
+            results.push({
+              labelEn: det.en,
+              frets: copy,
+              tagEs: delta < 0 ? ('Bajo ' + delta + ' traste') : ('Bajo +' + delta + ' traste'),
+              tagEn: delta < 0 ? ('Bass ' + delta + ' fret') : ('Bass +' + delta + ' fret')
+            });
+          }
+        }
+        // Slash inversions using chord tones in the bass
+        pcs.forEach(function (bassPc) {
+          var copy = frets.map(function (v) { return (v === null || v === undefined) ? -1 : v; });
+          var placed = false;
+          for (var s = 0; s < 6; s++) {
+            if (copy[s] < 0) continue;
+            var curPc = (OPEN_MIDI[s] + copy[s]) % 12;
+            if (curPc === bassPc) { placed = true; break; }
+            for (var f = 0; f <= 12; f++) {
+              if ((OPEN_MIDI[s] + f) % 12 === bassPc && Math.abs(f - (copy[s] || 0)) <= 4) {
+                copy[s] = f;
+                placed = true;
+                break;
+              }
+            }
+            if (placed) break;
+          }
+          if (placed) {
+            var det = detectChord(copy);
+            var sig = fSig(copy);
+            if (!seen[sig] && det.en !== '—') {
+              seen[sig] = true;
+              results.push({
+                labelEn: det.en,
+                frets: copy,
+                tagEs: 'Inversión / ' + pcName(bassPc),
+                tagEn: 'Inversion / ' + pcName(bassPc, 'en')
+              });
+            }
+          }
+        });
+        return results.slice(0, 6);
+      }
+
+      function getAllVoicingsForRoot(rootPc) {
+        var list = [];
+        var quals = [
+          { q: 'maj',  suf: '',     cat: 'maj' },
+          { q: 'm',    suf: 'm',    cat: 'min' },
+          { q: 'maj7', suf: 'maj7', cat: 'maj7' },
+          { q: 'm7',   suf: 'm7',   cat: 'm7' },
+          { q: '7',    suf: '7',    cat: '7' },
+          { q: '7#9',  suf: '7#9',  cat: null },
+          { q: 'sus2', suf: 'sus2', cat: null },
+          { q: 'sus4', suf: 'sus4', cat: null },
+          { q: 'add9', suf: 'add9', cat: null },
+          { q: '5',    suf: '5',    cat: null }
+        ];
+        quals.forEach(function (qd) {
+          var lbl = pcName(rootPc, 'en') + qd.suf;
+          // 1. Open voicing if available
+          if (qd.cat && OPEN_CHORDS[qd.cat]) {
+            OPEN_CHORDS[qd.cat].forEach(function (oc) {
+              if (oc.label === lbl) {
+                list.push({ title: lbl, kind: 'Abierto', frets: oc.frets.slice() });
+              }
+            });
+          }
+          // 2. Movable / barre voicing
+          list.push({ title: lbl, kind: 'Cejilla', frets: buildMovableVoicing(rootPc, qd.q) });
+        });
+        // 3. CAGED shapes (Major & Minor)
+        ['maj', 'min'].forEach(function (cq) {
+          var lbl = pcName(rootPc, 'en') + (cq === 'min' ? 'm' : '');
+          for (var si = 0; si < CAGED_SHAPES.length; si++) {
+            var cf = getCagedFrets(rootPc, cq, si);
+            list.push({ title: lbl, kind: 'CAGED ' + cf.name + ' (Tr.' + cf.startFret + ')', frets: cf.frets.slice() });
+          }
+        });
+        return list;
+      }
       function renderHarmony(bd) {
         var es = state.uiLang === 'es';
         var topRow = mk('div', 'row-between');
         var tSeg = mk('div', 'seg seg-sq');
-        var bt1 = mk('button', harmTab === 'circle' ? 'active' : '', es ? 'Círculo y Compositor' : 'Circle & Composer'); bt1.type = 'button';
-        var bt2 = mk('button', harmTab === 'caged' ? 'active' : '', 'Sistema CAGED'); bt2.type = 'button';
+        var bt1 = mk('button', harmTab === 'circle' ? 'active' : '', es ? 'Círculo' : 'Circle'); bt1.type = 'button';
+        var bt2 = mk('button', harmTab === 'caged' ? 'active' : '', 'CAGED'); bt2.type = 'button';
+        var bt3 = mk('button', harmTab === 'voicings' ? 'active' : '', es ? 'Voces y bajos' : 'Voicings'); bt3.type = 'button';
         bt1.addEventListener('click', function () { harmTab = 'circle'; renderAll(); });
         bt2.addEventListener('click', function () { harmTab = 'caged'; renderAll(); });
-        tSeg.appendChild(bt1); tSeg.appendChild(bt2);
+        bt3.addEventListener('click', function () { harmTab = 'voicings'; renderAll(); });
+        tSeg.appendChild(bt1); tSeg.appendChild(bt2); tSeg.appendChild(bt3);
+
+        var vSeg = mk('div', 'seg');
+        var bv1 = mk('button', state.harmVoicing !== 'barre' ? 'active' : '', es ? 'Abiertos' : 'Open'); bv1.type = 'button';
+        var bv2 = mk('button', state.harmVoicing === 'barre' ? 'active' : '', es ? 'Cejilla' : 'Barre'); bv2.type = 'button';
+        bv1.addEventListener('click', function () { state.harmVoicing = 'open'; saveState(); renderAll(); });
+        bv2.addEventListener('click', function () { state.harmVoicing = 'barre'; saveState(); renderAll(); });
+        vSeg.appendChild(bv1); vSeg.appendChild(bv2);
 
         var nSeg = mk('div', 'seg');
         var bn1 = mk('button', state.notation === 'en' ? 'active' : '', 'EN'); bn1.type = 'button';
@@ -3140,6 +3285,12 @@
         nSeg.appendChild(bn1); nSeg.appendChild(bn2);
         topRow.appendChild(tSeg); topRow.appendChild(nSeg);
         bd.appendChild(topRow);
+        if (harmTab === 'circle') {
+          var vRow = mk('div', 'row-between');
+          vRow.appendChild(mk('span', 'mut', es ? 'Posturas en el círculo:' : 'Voicings in circle:'));
+          vRow.appendChild(vSeg);
+          bd.appendChild(vRow);
+        }
 
         if (harmTab === 'circle') {
           var flRow = mk('div', 'row');
@@ -3260,6 +3411,24 @@
           actRow.appendChild(bToF); actRow.appendChild(bToP);
           bd.appendChild(actRow);
 
+          // Walking Bass & Inversions from selected chord (great for C -> C/B -> Am)
+          var invs = getChordInversions(selCh.frets);
+          if (invs.length) {
+            var invBox = mk('div', 'list-card');
+            invBox.appendChild(mk('strong', '', es ? 'Inversiones y bajos de paso (' + translateChordLabel(selCh.labelEn) + ')' : 'Inversions & walking bass (' + selCh.labelEn + ')'));
+            var invGrid = mk('div', 'timeline-strip');
+            invs.forEach(function (iv) {
+              var ic = mk('div', 'dia-card'); ic.style.minWidth = '84px';
+              var imw = mk('div', 'dia-mini'); imw.appendChild(renderMiniSVG(iv.frets, false)); ic.appendChild(imw);
+              ic.appendChild(mk('span', 'dia-name', translateChordLabel(iv.labelEn)));
+              ic.appendChild(mk('span', 'mut mono', es ? iv.tagEs : iv.tagEn));
+              ic.addEventListener('click', function () { loadChordToEditor(iv.frets); });
+              invGrid.appendChild(ic);
+            });
+            invBox.appendChild(invGrid);
+            bd.appendChild(invBox);
+          }
+
           // Rich Chess-Style "Siguientes jugadas"
           var chessBox = mk('div', 'list-card');
           chessBox.appendChild(mk('strong', '', (es ? 'Siguientes jugadas desde ' : 'Next moves from ') + selCh.roman + ' (' + translateChordLabel(selCh.labelEn) + ')'));
@@ -3308,6 +3477,58 @@
           });
           vibeBox.appendChild(vGrid);
           bd.appendChild(vibeBox);
+        } else if (harmTab === 'voicings') {
+          var vRootRow = mk('div', 'row');
+          for (var vr = 0; vr < 12; vr++) {
+            (function (pc) {
+              var rb = mk('button', 'btn xs' + (cagedRoot === pc ? ' active' : ''), pcName(pc)); rb.type = 'button';
+              rb.addEventListener('click', function () { cagedRoot = pc; renderAll(); });
+              vRootRow.appendChild(rb);
+            })(vr);
+          }
+          bd.appendChild(vRootRow);
+
+          var allV = getAllVoicingsForRoot(cagedRoot);
+          var vCard = mk('div', 'list-card');
+          vCard.appendChild(mk('strong', '', (es ? 'Todas las posturas de ' : 'All voicings for ') + pcName(cagedRoot) + ' (' + allV.length + ')'));
+          var vGridAll = mk('div', 'diatonic-grid');
+          allV.forEach(function (item) {
+            var c = mk('button', 'dia-card', ''); c.type = 'button';
+            c.appendChild(mk('span', 'dia-roman', item.kind));
+            var mw = mk('div', 'dia-mini'); mw.appendChild(renderMiniSVG(item.frets, false)); c.appendChild(mw);
+            c.appendChild(mk('span', 'dia-name', translateChordLabel(item.title)));
+            c.addEventListener('click', function () { loadChordToEditor(item.frets); });
+            vGridAll.appendChild(c);
+          });
+          vCard.appendChild(vGridAll);
+          bd.appendChild(vCard);
+
+          if (state.progression.length) {
+            var pVCard = mk('div', 'list-card');
+            pVCard.appendChild(mk('strong', '', es ? 'Variantes de tu progresión actual' : 'Variants from your current progression'));
+            state.progression.forEach(function (pit, pidx) {
+              if (pit.isRest || pit.label === 'Silencio') return;
+              var pInvs = getChordInversions(pit.frets);
+              var rowBox = mk('div', 'vibe-card');
+              rowBox.appendChild(mk('strong', '', '#' + (pidx + 1) + ' · ' + translateChordLabel(pit.label)));
+              var strip = mk('div', 'timeline-strip');
+              var baseCard = mk('div', 'dia-card active'); baseCard.style.minWidth = '78px';
+              var bmw = mk('div', 'dia-mini'); bmw.appendChild(renderMiniSVG(pit.frets, true)); baseCard.appendChild(bmw);
+              baseCard.appendChild(mk('span', 'dia-name', es ? 'Actual' : 'Current'));
+              baseCard.addEventListener('click', function () { loadChordToEditor(pit.frets); });
+              strip.appendChild(baseCard);
+              pInvs.forEach(function (iv) {
+                var ic = mk('div', 'dia-card'); ic.style.minWidth = '84px';
+                var imw = mk('div', 'dia-mini'); imw.appendChild(renderMiniSVG(iv.frets, false)); ic.appendChild(imw);
+                ic.appendChild(mk('span', 'dia-name', translateChordLabel(iv.labelEn)));
+                ic.addEventListener('click', function () { loadChordToEditor(iv.frets); });
+                strip.appendChild(ic);
+              });
+              rowBox.appendChild(strip);
+              pVCard.appendChild(rowBox);
+            });
+            bd.appendChild(pVCard);
+          }
         } else {
           // CAGED System Tab (15-fret neck map)
           var rRow = mk('div', 'row');
