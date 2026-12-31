@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.11</title>
+  <title>Gen Lab — v5.6.12</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.11</span>
+          <span class="ver-pill">v5.6.12</span>
         </div>
       </div>
       <div class="top-acts">
@@ -482,7 +482,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.11 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.12 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -568,6 +568,7 @@
           drumBpm: 70,
           drumVol: 70,
           soloOn: false,
+          soloSync: false,
           soloBpm: 90,
           soloVol: 85,
           soloTuning: 'standard',
@@ -624,6 +625,8 @@
 
       /* HARMONY & CAGED RUNTIME STATE */
       var harmTab = 'circle'; // 'circle' | 'caged' | 'voicings'
+      var voicingFilter = 'all'; // 'all' | 'open' | 'slash' | 'ext' | 'caged'
+      var voicingSearch = '';
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
 
       /* SEQUENCER & LIVE MAQUETA RUNTIME STATE */
@@ -746,6 +749,7 @@
           drumVol: typeof b.drumVol === 'number' ? b.drumVol : 70,
           drumPreset: b.drumPreset || 'indie',
           drumSteps: cloneMatrix(b.drumSteps || (typeof DRUM_PRESETS !== 'undefined' ? DRUM_PRESETS.indie : [[1,0,0,0,1,0,1,0],[0,0,1,0,0,0,1,0],[1,1,1,1,1,1,1,1],[0,0,0,1,0,0,0,1],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]])),
+          soloSync: !!b.soloSync,
           soloBpm: Number(b.soloBpm) || state.soloBpm || 90,
           soloVol: typeof b.soloVol === 'number' ? b.soloVol : 85,
           soloTuning: b.soloTuning || state.soloTuning || 'standard',
@@ -766,6 +770,7 @@
             drumVol: state.drumVol,
             drumPreset: state.drumPreset,
             drumSteps: state.drumSteps,
+            soloSync: !!state.soloSync,
             soloBpm: state.soloBpm,
             soloVol: state.soloVol,
             soloTuning: state.soloTuning || 'standard',
@@ -810,6 +815,7 @@
         sec.drumVol = typeof state.drumVol === 'number' ? state.drumVol : 70;
         sec.drumPreset = state.drumPreset || 'indie';
         sec.drumSteps = cloneMatrix(state.drumSteps);
+        sec.soloSync = !!state.soloSync;
         sec.soloBpm = state.soloBpm || 90;
         sec.soloVol = typeof state.soloVol === 'number' ? state.soloVol : 85;
         sec.soloTuning = state.soloTuning || 'standard';
@@ -833,6 +839,7 @@
         state.drumVol = typeof target.drumVol === 'number' ? target.drumVol : 70;
         state.drumPreset = target.drumPreset || 'indie';
         state.drumSteps = cloneMatrix(target.drumSteps);
+        state.soloSync = !!target.soloSync;
         state.soloBpm = Number(target.soloBpm) || 90;
         state.soloVol = typeof target.soloVol === 'number' ? target.soloVol : 85;
         state.soloTuning = target.soloTuning || 'standard';
@@ -1435,6 +1442,7 @@
             [-1,-1,-1,-1,-1,-1,-1,-1]
           ];
         }
+        if (typeof state.soloSync !== 'boolean') state.soloSync = false;
         if (typeof state.soloBpm !== 'number') state.soloBpm = 90;
         if (typeof state.soloVol !== 'number') state.soloVol = 85;
         if (!state.soloTuning || !SOLO_TUNINGS[state.soloTuning]) state.soloTuning = 'standard';
@@ -2027,8 +2035,48 @@
         renderAll();
       }
 
+      function updateSeqPlayUI() {
+        if (!liveRecActive) {
+          var bWrap = $('liveBeatWrap');
+          if (bWrap) {
+            var actIt = (seqStepIdx >= 0 && state.progression[seqStepIdx]) ? state.progression[seqStepIdx] : null;
+            var curTot = actIt ? Math.ceil(actIt.beats || 4) : 4;
+            var curB = seqPlaying && !seqInCount ? (Math.floor(seqQuarterInStep / 4) + 1) : 0;
+            while (bWrap.firstChild) bWrap.removeChild(bWrap.firstChild);
+            bWrap.appendChild(renderBeatLeds(curTot, curB, seqInCount, seqCountBeat));
+          }
+        }
+        var blocks = document.querySelectorAll('.tl-block');
+        for (var i = 0; i < blocks.length; i++) {
+          var isPl = seqPlaying && !seqInCount && seqStepIdx === i;
+          blocks[i].classList.toggle('playing', isPl);
+          var pill = blocks[i].querySelector('.pill');
+          if (pill) pill.classList.toggle('solid', isPl);
+          var pb = blocks[i].querySelector('.seq-prog-bar');
+          if (pb) {
+            if (isPl && state.progression[i]) {
+              var bts = Number(state.progression[i].beats) || 4;
+              pb.style.width = Math.round(((seqQuarterInStep + 1) / Math.max(1, Math.round(bts * 4))) * 100) + '%';
+            } else {
+              pb.style.width = '0%';
+            }
+          }
+        }
+        var dmSteps = document.querySelectorAll('.dm-step');
+        for (var d = 0; d < dmSteps.length; d++) {
+          var dmCur = ((seqPlaying && !seqInCount && state.drumOn) || drumSoloPlaying) && drumStepCursor === (d % 8);
+          dmSteps[d].classList.toggle('cur', dmCur);
+        }
+        var sCells = document.querySelectorAll('.solo-cell');
+        for (var c = 0; c < sCells.length; c++) {
+          var sCur = ((seqPlaying && !seqInCount && state.soloSync) || soloPlaying) && soloCursor === (c % 8);
+          sCells[c].classList.toggle('cur', sCur);
+        }
+      }
+
       function stopSequencer() {
         seqPlaying = false; seqInCount = false; seqStepIdx = -1; seqQuarterInStep = 0; seqCountBeat = 0; drumStepCursor = -1; drumEighthCount = 0;
+        if (state.soloSync && !soloPlaying) soloCursor = -1;
         if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; }
         renderAll();
       }
@@ -2040,7 +2088,7 @@
         if (seqInCount) {
           seqCountBeat++;
           playClick(seqCountBeat === 1);
-          renderAll();
+          updateSeqPlayUI();
           if (seqCountBeat >= 4) { seqInCount = false; seqStepIdx = 0; seqQuarterInStep = 0; }
           seqTimer = setTimeout(scheduleSeqTick, Math.round(beatMs));
           return;
@@ -2054,9 +2102,16 @@
         var pat = state.strumPattern || '1x';
 
         if (isOnBeat && seqMetro) playClick(seqQuarterInStep === 0);
-        if (seqQuarterInStep % 2 === 0 && state.drumOn) {
-          drumStepCursor = drumEighthCount % 8;
-          triggerDrumStep(drumStepCursor);
+        if (seqQuarterInStep % 2 === 0 && (state.drumOn || state.soloSync)) {
+          var step8 = drumEighthCount % 8;
+          if (state.drumOn) {
+            drumStepCursor = step8;
+            triggerDrumStep(drumStepCursor);
+          }
+          if (state.soloSync) {
+            soloCursor = step8;
+            triggerSoloCol(soloCursor);
+          }
           drumEighthCount++;
         }
         if (!isRest) {
@@ -2072,7 +2127,7 @@
         } else if (seqQuarterInStep === 0) {
           activeSrcs.forEach(function (s) { try { s.stop(); } catch (e) {} }); activeSrcs = [];
         }
-        if (isOnBeat || seqQuarterInStep === 0) renderAll();
+        updateSeqPlayUI();
 
         seqQuarterInStep++;
         if (seqQuarterInStep >= totalQ) {
@@ -2088,6 +2143,8 @@
               loadSectionIntoActive(state.sections[nextSi].id);
               seqStepIdx = 0;
               drumStepCursor = -1; drumEighthCount = 0;
+              if (state.soloSync) soloCursor = -1;
+              renderAll();
             } else if (seqLoop) {
               seqStepIdx = 0;
             } else {
@@ -2101,11 +2158,14 @@
       function startSequencer() {
         if (!state.progression.length) { toast(state.uiLang === 'es' ? 'Secuencia vacía' : 'Sequence empty'); return; }
         stopDrumSolo(true); stopLiveMaqueta(false); stopTimedPractice();
+        if (state.soloSync && soloPlaying) stopSoloPlayer(true);
         ensureAudio();
         seqPlaying = true;
         if (seqCountIn) { seqInCount = true; seqCountBeat = 0; seqStepIdx = -1; seqQuarterInStep = 0; }
         else { seqInCount = false; seqStepIdx = 0; seqQuarterInStep = 0; }
         drumStepCursor = -1; drumEighthCount = 0;
+        if (state.soloSync) soloCursor = -1;
+        renderAll();
         scheduleSeqTick();
       }
 
@@ -2482,6 +2542,142 @@
         box.appendChild(hdr);
         if (isShown && contentEl) box.appendChild(contentEl);
         return box;
+      }
+      function transposeNoteName(noteStr, delta) {
+        var idx = NOTES_SHARP.indexOf(noteStr);
+        if (idx === -1) idx = NOTES_FLAT.indexOf(noteStr);
+        if (idx === -1) return { name: noteStr, pc: -1 };
+        var npc = ((idx + delta) % 12 + 12) % 12;
+        var useFlat = state.enharmonic === 'b' || (state.enharmonic === 'auto' && noteStr.indexOf('b') !== -1);
+        return { name: useFlat ? NOTES_FLAT[npc] : NOTES_SHARP[npc], pc: npc };
+      }
+
+      function transposeProgression(delta) {
+        if (!state.progression.length) {
+          toast(state.uiLang === 'es' ? 'Secuencia vacía' : 'Sequence empty');
+          return;
+        }
+        var openMap = { '': 'maj', m: 'min', '7': '7', maj7: 'maj7', m7: 'm7' };
+        state.progression.forEach(function (it) {
+          if (it.isRest || it.label === 'Silencio') return;
+          var parts = String(it.label || '').split('/');
+          var mainM = parts[0].match(/^([A-G][#b]?)(.*)$/);
+          var newLabel = it.label;
+          var newFrets = null;
+          if (mainM) {
+            var tr = transposeNoteName(mainM[1], delta);
+            var suf = mainM[2] || '';
+            newLabel = tr.name + suf;
+            var hasSlash = false;
+            if (parts[1]) {
+              var bassM = parts[1].match(/^([A-G][#b]?)$/);
+              if (bassM) {
+                var tb = transposeNoteName(bassM[1], delta);
+                newLabel += '/' + tb.name;
+                hasSlash = true;
+              }
+            }
+            if (!hasSlash && state.harmVoicing !== 'barre' && openMap[suf] && OPEN_CHORDS[openMap[suf]]) {
+              var sharpLbl = NOTES_SHARP[tr.pc] + suf;
+              var catArr = OPEN_CHORDS[openMap[suf]];
+              for (var oi = 0; oi < catArr.length; oi++) {
+                if (catArr[oi].label === sharpLbl) { newFrets = catArr[oi].frets.slice(); break; }
+              }
+            }
+            if (!newFrets && !hasSlash && tr.pc >= 0) {
+              newFrets = buildMovableVoicing(tr.pc, suf || 'maj');
+            }
+          }
+          if (!newFrets && Array.isArray(it.frets)) {
+            var shifted = it.frets.map(function (f) {
+              if (f === null || f === undefined || f < 0) return -1;
+              return f + delta;
+            });
+            var ok = true;
+            for (var s = 0; s < 6; s++) {
+              if (shifted[s] >= 0 && (shifted[s] < 0 || shifted[s] > 15)) { ok = false; break; }
+            }
+            if (ok) newFrets = shifted;
+            else if (mainM) {
+              var tr2 = transposeNoteName(mainM[1], delta);
+              if (tr2.pc >= 0) newFrets = buildMovableVoicing(tr2.pc, mainM[2] || 'maj');
+            }
+          }
+          it.label = newLabel;
+          if (newFrets) it.frets = newFrets;
+        });
+        saveState();
+        renderAll();
+        toast((state.uiLang === 'es' ? 'Transpuesto ' : 'Transposed ') + (delta > 0 ? '+1' : '-1') + ' st');
+      }
+
+      function buildSongExportText() {
+        syncActiveToSection();
+        var es = state.uiLang === 'es';
+        var proj = null;
+        if (state.activeProjectId && Array.isArray(state.projects)) {
+          for (var i = 0; i < state.projects.length; i++) {
+            if (state.projects[i].id === state.activeProjectId) { proj = state.projects[i]; break; }
+          }
+        }
+        var lines = [];
+        lines.push('=== ' + (proj ? proj.title : 'Gen Lab') + (proj && proj.artist && proj.artist !== '—' ? ' — ' + proj.artist : '') + ' ===');
+        lines.push('BPM: ' + state.bpm + ' | Capo: ' + (Number(state.capo) || 0) + ' | ' + (es ? 'Patrón' : 'Pattern') + ': ' + (state.strumPattern || '1x'));
+        lines.push('');
+        (state.sections || []).forEach(function (sec) {
+          lines.push('[' + sec.name + '] (' + (sec.bpm || state.bpm) + ' BPM)');
+          var prog = sec.progression || [];
+          if (prog.length) {
+            lines.push(prog.map(function (c) {
+              var nm = (c.isRest || c.label === 'Silencio') ? (es ? 'Silencio' : 'Rest') : translateChordLabel(c.label);
+              return nm + ' (' + fmtBeats(c.beats) + ')';
+            }).join('  |  '));
+          } else {
+            lines.push(es ? '(Sin acordes)' : '(No chords)');
+          }
+          var sSteps = sec.soloSteps;
+          var hasSolo = false;
+          if (Array.isArray(sSteps)) {
+            for (var r = 0; r < 6; r++) {
+              for (var k = 0; k < 8; k++) {
+                if (sSteps[r] && sSteps[r][k] >= 0) hasSolo = true;
+              }
+            }
+          }
+          if (hasSolo) {
+            var tun = SOLO_TUNINGS[sec.soloTuning] || SOLO_TUNINGS.standard;
+            lines.push('Solo Tab (' + tun.name + (sec.soloCapo ? ', Capo ' + sec.soloCapo : '') + ', ' + (sec.soloBpm || 90) + ' BPM):');
+            for (var sr = 0; sr < 6; sr++) {
+              var lbl = (tun.labels[sr] + '  ').slice(0, 2);
+              var rowStr = lbl + '|';
+              for (var sc = 0; sc < 8; sc++) {
+                var fv = sSteps[sr][sc];
+                rowStr += (fv >= 0 ? ('-' + String(fv) + (fv < 10 ? '-' : '')) : '---');
+              }
+              lines.push(rowStr + '|');
+            }
+          }
+          lines.push('');
+        });
+        return lines.join('\n').trim();
+      }
+
+      function copyTextSafe(txt, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { toast(okMsg); }).catch(function () {
+            var ta = document.createElement('textarea');
+            ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); toast(okMsg); } catch (e) { toast('Error'); }
+            document.body.removeChild(ta);
+          });
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); toast(okMsg); } catch (e) { toast('Error'); }
+          document.body.removeChild(ta);
+        }
       }
       function renderProgression(bd) {
         var es = state.uiLang === 'es';
@@ -2910,7 +3106,15 @@
           state.soloSteps = [[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1,-1,-1,-1]];
           saveState(); renderAll();
         });
+        var bSoloSync = mk('button', 'btn xs' + (state.soloSync ? ' active' : ''), 'Sync'); bSoloSync.style.whiteSpace = 'nowrap';
+        bSoloSync.type = 'button';
+        bSoloSync.addEventListener('click', function () {
+          state.soloSync = !state.soloSync;
+          if (state.soloSync && soloPlaying) stopSoloPlayer(true);
+          saveState(); renderAll();
+        });
         soloActs.appendChild(bSoloPlay);
+        soloActs.appendChild(bSoloSync);
         soloActs.appendChild(bSoloClr);
         soloHdr.appendChild(soloActs);
         soloCard.appendChild(soloHdr);
@@ -2969,7 +3173,7 @@
               (function (cIdx) {
                 var fVal = state.soloSteps[rIdx][cIdx];
                 var hasN = (fVal !== null && fVal !== undefined && fVal >= 0);
-                var isCur = soloPlaying && soloCursor === cIdx;
+                var isCur = ((seqPlaying && !seqInCount && state.soloSync) || soloPlaying) && soloCursor === cIdx;
                 var cls = 'solo-cell' + (hasN ? ' has-note' : '') + (isCur ? ' cur' : '') + (cIdx % 2 === 0 ? ' beat-start' : '');
                 var cell = mk('button', cls, hasN ? String(fVal) : '');
                 cell.type = 'button';
@@ -3049,7 +3253,13 @@
           blk.appendChild(pb);
           tlStrip.appendChild(blk);
         });
-        bd.appendChild(makeSubWindow('timeline', es ? 'Línea de tiempo' : 'Timeline', null, tlStrip, es));
+        var tlActs = mk('div', 'row');
+        var bTrDn = mk('button', 'btn xs', '−1st'); bTrDn.type = 'button'; bTrDn.style.whiteSpace = 'nowrap';
+        bTrDn.addEventListener('click', function () { transposeProgression(-1); });
+        var bTrUp = mk('button', 'btn xs', '+1st'); bTrUp.type = 'button'; bTrUp.style.whiteSpace = 'nowrap';
+        bTrUp.addEventListener('click', function () { transposeProgression(1); });
+        tlActs.appendChild(bTrDn); tlActs.appendChild(bTrUp);
+        bd.appendChild(makeSubWindow('timeline', es ? 'Línea de tiempo' : 'Timeline', tlActs, tlStrip, es));
 
         // Sequencer Footer Actions (single row: Save + Practice + Clear)
         var foot = mk('div', 'row');
@@ -3078,7 +3288,12 @@
         var bClr = mk('button', 'btn xs', es ? 'Limpiar' : 'Clear');
         bClr.type = 'button'; bClr.style.whiteSpace = 'nowrap'; bClr.style.flex = '0 0 auto';
         bClr.addEventListener('click', function () { stopSequencer(); stopLiveMaqueta(false); state.progression = []; saveState(); renderAll(); });
-        foot.appendChild(bSaveP); foot.appendChild(bPrac); foot.appendChild(bClr);
+        var bExpTxt = mk('button', 'btn xs', es ? '📋 Texto' : '📋 Text');
+        bExpTxt.type = 'button'; bExpTxt.style.whiteSpace = 'nowrap'; bExpTxt.style.flex = '0 0 auto';
+        bExpTxt.addEventListener('click', function () {
+          copyTextSafe(buildSongExportText(), es ? 'Canción copiada en texto ✓' : 'Song copied as text ✓');
+        });
+        foot.appendChild(bSaveP); foot.appendChild(bPrac); foot.appendChild(bExpTxt); foot.appendChild(bClr);
         bd.appendChild(foot);
 
         // INLINE SAVE TO PROJECT PANEL
@@ -3285,7 +3500,7 @@
                 }
               });
             }
-            var kindLbl = rIdx === 0 ? 'Cejilla' : (es ? 'Enarmónico' : 'Enharmonic');
+            var kindLbl = rIdx === 0 ? 'Cejilla' : (state.uiLang === 'es' ? 'Enarmónico' : 'Enharmonic');
             list.push({ title: lbl, kind: kindLbl, frets: buildMovableVoicing(rootPc, qd.q) });
           });
         });
@@ -3580,16 +3795,63 @@
 
           var allV = getAllVoicingsForRoot(cagedRoot);
           var vCard = mk('div', 'list-card');
-          vCard.appendChild(mk('strong', '', (es ? 'Todas las posturas de ' : 'All voicings for ') + pcName(cagedRoot) + ' (' + allV.length + ')'));
-          var vGridAll = mk('div', 'diatonic-grid');
-          allV.forEach(function (item) {
-            var c = mk('button', 'dia-card', ''); c.type = 'button';
-            c.appendChild(mk('span', 'dia-roman', item.kind));
-            var mw = mk('div', 'dia-mini'); mw.appendChild(renderMiniSVG(item.frets, false)); c.appendChild(mw);
-            c.appendChild(mk('span', 'dia-name', translateChordLabel(item.title)));
-            c.addEventListener('click', function () { loadChordToEditor(item.frets); });
-            vGridAll.appendChild(c);
+          var vTitleEl = mk('strong', '', '');
+          vCard.appendChild(vTitleEl);
+
+          var vFilterRow = mk('div', 'row');
+          [
+            ['all',   es ? 'Todos' : 'All'],
+            ['open',  es ? 'Abiertos' : 'Open'],
+            ['slash', 'Slash'],
+            ['ext',   es ? 'Extendidos' : 'Extended'],
+            ['caged', 'CAGED']
+          ].forEach(function (ft) {
+            var fb = mk('button', 'btn xs' + (voicingFilter === ft[0] ? ' active' : ''), ft[1]); fb.type = 'button';
+            fb.addEventListener('click', function () { voicingFilter = ft[0]; renderAll(); });
+            vFilterRow.appendChild(fb);
           });
+          vCard.appendChild(vFilterRow);
+
+          var vSearchInp = document.createElement('input');
+          vSearchInp.type = 'text';
+          vSearchInp.placeholder = es ? 'Filtrar (ej. Abadd9, C/B, m9, sus4)...' : 'Filter (e.g. Abadd9, C/B, m9, sus4)...';
+          vSearchInp.value = voicingSearch;
+          vCard.appendChild(vSearchInp);
+
+          var vGridAll = mk('div', 'diatonic-grid');
+          function fillVoicingGrid() {
+            while (vGridAll.firstChild) vGridAll.removeChild(vGridAll.firstChild);
+            var q = (voicingSearch || '').trim().toLowerCase();
+            var extRe = /(add9|madd9|maj9|m9|6|m6|7#9|7b5|7sus4|aug|m7b5|dim|sus2|sus4)/i;
+            var filtered = allV.filter(function (item) {
+              if (voicingFilter === 'open' && item.kind !== 'Abierto') return false;
+              if (voicingFilter === 'slash' && item.kind !== 'Slash') return false;
+              if (voicingFilter === 'caged' && item.kind.indexOf('CAGED') !== 0) return false;
+              if (voicingFilter === 'ext' && !extRe.test(item.title)) return false;
+              if (q) {
+                var hay = (item.title + ' ' + translateChordLabel(item.title) + ' ' + item.kind).toLowerCase();
+                if (hay.indexOf(q) === -1) return false;
+              }
+              return true;
+            });
+            vTitleEl.textContent = (es ? 'Posturas de ' : 'Voicings for ') + pcName(cagedRoot) + ' (' + filtered.length + '/' + allV.length + ')';
+            filtered.forEach(function (item) {
+              var c = mk('button', 'dia-card', ''); c.type = 'button';
+              c.appendChild(mk('span', 'dia-roman', item.kind));
+              var mw = mk('div', 'dia-mini'); mw.appendChild(renderMiniSVG(item.frets, false)); c.appendChild(mw);
+              c.appendChild(mk('span', 'dia-name', translateChordLabel(item.title)));
+              c.addEventListener('click', function () { loadChordToEditor(item.frets); });
+              vGridAll.appendChild(c);
+            });
+            if (!filtered.length) {
+              vGridAll.appendChild(mk('div', 'mut', es ? 'Sin coincidencias en este tono.' : 'No matches in this root.'));
+            }
+          }
+          vSearchInp.addEventListener('input', function () {
+            voicingSearch = vSearchInp.value;
+            fillVoicingGrid();
+          });
+          fillVoicingGrid();
           vCard.appendChild(vGridAll);
           bd.appendChild(vCard);
 
