@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.18</title>
+  <title>Gen Lab — v5.6.19</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -231,15 +231,21 @@
     .comp-badge.lvl-home   { background: rgba(56,189,248,0.20); color: #7dd3fc; }
     .comp-mini { width: 48px; flex: 0 0 48px; cursor: pointer; }
     .comp-legend { display: flex; flex-wrap: wrap; gap: 5px; }
-    .comp-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .comp-chip {
-      background: #1a1a1a; border: 1px solid var(--border-hi); color: var(--ink);
-      border-radius: 9px; padding: 5px 9px; font-family: var(--serif); font-size: 13.5px; font-weight: 700;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    .comp-cards-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
     }
-    .comp-chip .mut { font-family: var(--mono); font-size: 10px; font-weight: 600; }
-    .comp-chip.playing { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
-    .comp-chip.playing .mut { color: #333333; }
+    .comp-card {
+      background: #0b0b0b; border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; color: var(--ink); transition: background 120ms, border-color 120ms;
+    }
+    .comp-card.playing { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+    .comp-card.playing .dia-roman { color: #444444; }
+    .comp-card.playing svg rect, .comp-card.playing svg circle[fill="#ffffff"] { fill: #0a0a0a; }
+    .comp-card.playing svg circle[fill="none"] { stroke: #0a0a0a; }
+    .comp-card.playing svg line { stroke: #999999; }
+    .comp-card.playing svg text { fill: #555555; }
+    .comp-card-mini { width: 100%; max-width: 62px; }
     .artist-hits { display: flex; flex-direction: column; gap: 5px; }
     .artist-hit {
       background: #161616; border: 1px solid var(--border-hi); border-radius: 10px;
@@ -454,7 +460,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.18</span>
+          <span class="ver-pill">v5.6.19</span>
         </div>
       </div>
       <div class="top-acts">
@@ -523,7 +529,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.18 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.19 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -830,6 +836,7 @@
         return {
           id: b.id || ('sec_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100)),
           name: name || b.name || 'Sección 1',
+          desc: b.desc || '',
           bpm: Number(b.bpm) || state.bpm || 70,
           strumPattern: b.strumPattern || state.strumPattern || '1x',
           progression: normalizeProg(b.progression || []),
@@ -912,8 +919,8 @@
         sec.soloSteps = cloneMatrix(state.soloSteps);
       }
 
-      function loadSectionIntoActive(secId) {
-        syncActiveToSection();
+      function loadSectionIntoActive(secId, skipSync) {
+        if (!skipSync) syncActiveToSection();
         var target = null;
         for (var i = 0; i < state.sections.length; i++) {
           if (state.sections[i].id === secId) { target = state.sections[i]; break; }
@@ -2168,9 +2175,9 @@
             bWrap.appendChild(renderBeatLeds(curTot, curB, seqInCount, seqCountBeat));
           }
         }
-        var cChips = document.querySelectorAll('.comp-chip');
-        for (var ci = 0; ci < cChips.length; ci++) {
-          cChips[ci].classList.toggle('playing', seqPlaying && !seqInCount && seqStepIdx === ci);
+        var cCards = document.querySelectorAll('.comp-card');
+        for (var ci = 0; ci < cCards.length; ci++) {
+          cCards[ci].classList.toggle('playing', seqPlaying && !seqInCount && seqStepIdx === ci);
         }
         var blocks = document.querySelectorAll('.tl-block');
         for (var i = 0; i < blocks.length; i++) {
@@ -4214,33 +4221,41 @@
           : (g.bridge || [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]);
 
         var baseBpm = g.bpm || state.bpm || 90;
+        var homeName = pcName(home);
+        var brName = pcName(bridgeKey);
         var secVerse = makeSectionObj(es ? 'Verso' : 'Verse', {
           id: 'sec_v_' + Date.now(),
+          desc: es ? ('Base estable en ' + homeName + ' · Presenta la melodía y prepara el Coro') : ('Stable base in ' + homeName + ' · Sets up the Chorus'),
           bpm: baseBpm,
           strumPattern: g.strum,
           progression: buildFromPlan(versePlan, home)
         });
         var secChorus = makeSectionObj(es ? 'Coro' : 'Chorus', {
           id: 'sec_c_' + (Date.now() + 1),
+          desc: es ? ('Mismo tono (' + homeName + ') · Arranca en otro grado para abrir energía') : ('Same key (' + homeName + ') · Lifts energy on a new degree'),
           bpm: baseBpm,
           strumPattern: g.strum,
           progression: buildFromPlan(chorusPlan, home)
         });
         var secBridge = makeSectionObj(es ? (isProg ? 'Puente (Mod.)' : 'Puente') : (isProg ? 'Bridge (Mod.)' : 'Bridge'), {
           id: 'sec_b_' + (Date.now() + 2),
+          desc: isProg
+            ? (es ? ('Salto a ' + brName + ' · Cierra con V7 para regresar suave a ' + homeName) : ('Modulates to ' + brName + ' · Ends on V7 to return to ' + homeName))
+            : (es ? ('Giro de contraste en ' + homeName + ' · Cierra en tensión para volver al Verso') : ('Contrast turn in ' + homeName + ' · Resolves back to Verse')),
           bpm: baseBpm,
           strumPattern: g.strum,
           progression: buildFromPlan(bridgePlan, bridgeKey)
         });
 
+        stopSequencer();
         state.sections = [secVerse, secChorus, secBridge];
         state.playAllSections = true;
         state.compCurrentKey = home;
         state.harmKeyIdx = home;
-        loadSectionIntoActive(secVerse.id);
+        loadSectionIntoActive(secVerse.id, true);
         saveState();
         renderAll();
-        toast(es ? ('Maqueta creada: Verso + Coro + Puente ✓') : ('Blueprint ready: Verse + Chorus + Bridge ✓'));
+        toast(es ? ('Maqueta en ' + homeName + ': Verso + Coro + Puente ✓') : ('Blueprint in ' + homeName + ': Verse + Chorus + Bridge ✓'));
       }
       function renderHarmony(bd) {
         var es = state.uiLang === 'es';
@@ -4748,23 +4763,37 @@
           });
           stCard.appendChild(cSecBar);
 
-          var cStrip = mk('div', 'comp-strip');
+          var activeSecObj = getActiveSection();
+          if (activeSecObj && activeSecObj.desc) {
+            stCard.appendChild(mk('div', 'mut', activeSecObj.desc));
+          }
+
           if (!state.progression.length) {
-            cStrip.appendChild(mk('span', 'mut', es ? 'Vacío · Pica "+" abajo o genera una maqueta.' : 'Empty · Tap "+" below or generate a blueprint.'));
+            stCard.appendChild(mk('span', 'mut', es ? 'Vacío · Pica "+" abajo o genera una maqueta.' : 'Empty · Tap "+" below or generate a blueprint.'));
           } else {
+            var cGrid = mk('div', 'comp-cards-grid');
             state.progression.forEach(function (ch, cIdx) {
               var isPl = seqPlaying && !seqInCount && seqStepIdx === cIdx;
-              var pill = mk('button', 'comp-chip' + (isPl ? ' playing' : ''), '');
-              pill.type = 'button';
-              pill.appendChild(mk('span', '', translateChordLabel(ch.label)));
-              pill.appendChild(mk('span', 'mut', fmtBeats(ch.beats)));
-              pill.addEventListener('click', function () {
-                if (!ch.isRest && ch.label !== 'Silencio') loadChordToEditor(ch.frets);
+              var isR = !!ch.isRest || ch.label === 'Silencio';
+              var card = mk('button', 'comp-card' + (isPl ? ' playing' : ''), '');
+              card.type = 'button';
+              card.appendChild(mk('span', 'dia-roman', '#' + (cIdx + 1) + ' · ' + fmtBeats(ch.beats)));
+              if (!isR) {
+                var mw = mk('div', 'comp-card-mini');
+                mw.appendChild(renderMiniSVG(ch.frets, isPl));
+                card.appendChild(mw);
+                card.appendChild(mk('span', 'dia-name', translateChordLabel(ch.label)));
+              } else {
+                card.appendChild(mk('span', 'dia-name', '🔇'));
+                card.appendChild(mk('span', 'dia-roman', es ? 'Silencio' : 'Rest'));
+              }
+              card.addEventListener('click', function () {
+                if (!isR) loadChordToEditor(ch.frets);
               });
-              cStrip.appendChild(pill);
+              cGrid.appendChild(card);
             });
+            stCard.appendChild(cGrid);
           }
-          stCard.appendChild(cStrip);
 
           var qBar = mk('div', 'row');
           qBar.style.flexWrap = 'nowrap'; qBar.style.gap = '6px';
@@ -5222,7 +5251,7 @@
             if (Array.isArray(p.sections) && p.sections.length) {
               state.sections = JSON.parse(JSON.stringify(p.sections));
               state.activeSectionId = p.activeSectionId || state.sections[0].id;
-              loadSectionIntoActive(state.activeSectionId);
+              loadSectionIntoActive(state.activeSectionId, true);
             }
             state.activeProjectId = p.id;
             saveState(); renderAll(); toast((es ? 'Cargado: ' : 'Loaded: ') + p.title);
