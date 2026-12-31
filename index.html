@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.19</title>
+  <title>Gen Lab — v5.6.21</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -460,7 +460,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.19</span>
+          <span class="ver-pill">v5.6.21</span>
         </div>
       </div>
       <div class="top-acts">
@@ -529,7 +529,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.19 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.21 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -1832,7 +1832,7 @@
       function buildMovableVoicing(rootPc, qual) {
         var fE = (rootPc - 4 + 12) % 12;
         var fA = (rootPc - 9 + 12) % 12;
-        var useA = (fA <= 5 && fE > 5) || (fA === 0);
+        var useA = (fA < fE);
         var b = useA ? fA : fE;
         if (useA) {
           if (qual === 'maj')   return [-1, b, b + 2, b + 2, b + 2, b];
@@ -3897,6 +3897,51 @@
           verse:  [{ deg: 3 }, { deg: 4 }, { deg: 5 }, { deg: 0 }],
           chorus: [{ deg: 3 }, { deg: 0 }, { deg: 4 }, { deg: 5 }],
           bridge: [{ deg: 1 }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 4 }]
+        },
+        jazzrock: {
+          es: 'Jazz-Rock / Prog Latino', en: 'Jazz-Rock / Prog Fusion',
+          complex: true,
+          bpm: 88, strum: 'indie', playMode: 'strum', flavor: 'seventh',
+          tuning: 'standard', voicing: 'barre', preset: 'warm', chorus: true, reverb: 42, drumPreset: 'lofi',
+          dnaEs: '88 BPM · Standard · maj9, m9, m7b5, 7#9 y mediantes cromáticas',
+          dnaEn: '88 BPM · Standard · maj9, m9, m7b5, 7#9 & chromatic mediants',
+          qMap: ['maj9', 'm9', 'm7', 'maj7', '7#9', 'm9', 'm7b5'],
+          orange: { off: 6, qual: 'm7b5', roman: '#iv°7', es: 'Tensión semidisminuida', en: 'Half-dim tension', targetDeg: 3 },
+          red:    { off: 3, qual: 'maj7', roman: 'bIIImaj7', es: 'Mediante cromática', en: 'Chromatic mediant', targetDeg: 1 },
+          modInt: 3,
+          verse:  [{ deg: 0 }, { customOff: 3, customQual: 'maj7' }, { deg: 1 }, { deg: 4 }],
+          chorus: [{ deg: 5 }, { customOff: 6, customQual: 'm7b5' }, { deg: 3 }, { customOff: 4, customQual: '7' }],
+          bridge: [{ customOff: 8, customQual: 'maj7' }, { customOff: 1, customQual: 'maj7' }, { deg: 1 }, { deg: 4 }]
+        },
+        dreampop: {
+          es: 'Dream Pop / Ethereal', en: 'Dream Pop / Ethereal',
+          complex: true,
+          bpm: 98, strum: 'indie', playMode: 'arp', flavor: 'extended',
+          tuning: 'standard', voicing: 'open', preset: 'clean', chorus: true, reverb: 78, drumPreset: 'indie',
+          dnaEs: '98 BPM · Standard · maj9, sus2, lidio (IIadd9) + Chorus y Reverb',
+          dnaEn: '98 BPM · Standard · maj9, sus2, Lydian IIadd9 + lush Chorus',
+          qMap: ['maj9', 'm7', 'm7', 'maj7', 'add9', 'm9', 'm7b5'],
+          orange: { off: 2, qual: 'add9', roman: 'IIadd9', es: 'Color Lidio brillante', en: 'Bright Lydian II', targetDeg: 3 },
+          red:    { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Bruma etérea', en: 'Ethereal bVImaj7', targetDeg: 0 },
+          modInt: 5,
+          verse:  [{ deg: 0 }, { customOff: 2, customQual: 'add9' }, { deg: 3 }, { deg: 0 }],
+          chorus: [{ deg: 3 }, { deg: 0 }, { customOff: 8, customQual: 'maj7' }, { deg: 4 }],
+          bridge: [{ customOff: 10, customQual: 'add9' }, { deg: 3 }, { customOff: 5, customQual: 'm7' }, { deg: 0 }]
+        },
+        darkambient: {
+          es: 'Dark Ambient / Cinematográfico', en: 'Dark Ambient / Cinematic',
+          complex: true,
+          bpm: 64, strum: '1x', playMode: 'arp', flavor: 'mix',
+          tuning: 'standard', voicing: 'open', preset: 'warm', chorus: true, reverb: 88, drumPreset: 'lofi',
+          dnaEs: '64 BPM · Standard · Menor armónica, madd9, bVI, bII napolitano',
+          dnaEn: '64 BPM · Standard · Harmonic minor, madd9, bVI & Neapolitan bII',
+          qMap: ['madd9', 'm7b5', 'maj7', 'm7', '7#9', 'maj7', 'dim'],
+          orange: { off: 8, qual: 'maj7', roman: 'bVImaj7', es: 'Abismo melancólico', en: 'Haunting bVImaj7', targetDeg: 4 },
+          red:    { off: 1, qual: 'maj7', roman: 'bIImaj7', es: 'Napolitano oscuro', en: 'Dark Neapolitan bII', targetDeg: 4 },
+          modInt: 3,
+          verse:  [{ deg: 0 }, { customOff: 8, customQual: 'maj7' }, { customOff: 5, customQual: 'm7' }, { customOff: 7, customQual: '7' }],
+          chorus: [{ customOff: 8, customQual: 'maj7' }, { customOff: 1, customQual: 'maj7' }, { deg: 0 }, { customOff: 7, customQual: '7#9' }],
+          bridge: [{ customOff: 2, customQual: 'm7b5' }, { customOff: 7, customQual: '7' }, { customOff: 8, customQual: 'maj7' }, { customOff: 11, customQual: 'dim' }]
         }
       };
 
@@ -3926,7 +3971,12 @@
         { name: 'Coldplay',             tags: 'pop rock acustico emotivo himno',                          genre: 'pop',       mood: 'melancholic', mode: 'song' },
         { name: 'Tom Jobim / Laufey',   tags: 'bossa nova brasil jazz mpb',                               genre: 'bossa',     mood: 'dreamy',      mode: 'song' },
         { name: 'John Mayer / Khruangbin', tags: 'blues soul funk guitarra groove',                       genre: 'blues',     mood: 'melancholic', mode: 'song' },
-        { name: 'Nujabes / Tom Misch',  tags: 'lofi hip hop jazz chill beats',                            genre: 'lofi',      mood: 'dreamy',      mode: 'song' }
+        { name: 'Nujabes / Tom Misch',  tags: 'lofi hip hop jazz chill beats',                            genre: 'lofi',      mood: 'dreamy',      mode: 'song' },
+        { name: 'Spinetta / Invisible', tags: 'luis alberto spinetta el jardin de los presentes durazno sangrando jazz rock prog', genre: 'jazzrock', mood: 'melancholic', mode: 'progressive' },
+        { name: 'Almendra / Pescado Rabioso', tags: 'spinetta artaud muchacha ojos de papel rock argentino prog', genre: 'jazzrock', mood: 'melancholic', mode: 'song' },
+        { name: 'Cocteau Twins',        tags: 'heaven or las vegas dream pop ethereal wave chorus reverb', genre: 'dreampop',  mood: 'dreamy',      mode: 'song' },
+        { name: 'Akira Yamaoka / Silent Hill', tags: 'dark ambient trip hop soundtrack terror melancolico', genre: 'darkambient', mood: 'sad',      mode: 'progressive' },
+        { name: '1000 Eyes / Signalis (Die Toteninsel)', tags: 'signalis ost die toteninsel dark ambient piano clasico oscuro', genre: 'darkambient', mood: 'tense', mode: 'progressive' }
       ];
 
       var COMP_MOODS = {
@@ -4130,9 +4180,9 @@
           ];
         } else if (mKey === 'sad' || mKey === 'tense') {
           arc = [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }];
-        } else if (mKey === 'dreamy') {
+        } else if (!keepGenreArc && mKey === 'dreamy') {
           arc = [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }];
-        } else if (mKey === 'happy') {
+        } else if (!keepGenreArc && mKey === 'happy') {
           arc = [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }];
         } else {
           arc = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
@@ -4208,8 +4258,23 @@
           });
         }
 
+        var mKey = state.compMood || 'melancholic';
         var versePlan = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
         var chorusPlan = g.chorus || [{ deg: 3 }, { deg: 0 }, { deg: 4 }, { deg: 5 }];
+        var keepGenreArc = !!g.complex || gKey === 'prog' || gKey === 'deftones' || gKey === 'lofi' || gKey === 'bossa';
+        if (!keepGenreArc && mKey === 'sad') {
+          versePlan  = [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }];
+          chorusPlan = [{ deg: 3 }, { deg: 5 }, { deg: 0 }, { deg: 4 }];
+        } else if (!keepGenreArc && mKey === 'tense') {
+          versePlan  = [{ deg: 5 }, { deg: 1 }, { deg: 3 }, { deg: 4 }];
+          chorusPlan = [{ deg: 5 }, { deg: 3 }, { deg: 1 }, { deg: 4 }];
+        } else if (mKey === 'dreamy') {
+          versePlan  = [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }];
+          chorusPlan = [{ deg: 3 }, { deg: 0 }, { deg: 2 }, { deg: 5 }];
+        } else if (mKey === 'happy') {
+          versePlan  = [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }];
+          chorusPlan = [{ deg: 3 }, { deg: 4 }, { deg: 0 }, { deg: 0 }];
+        }
         var bridgeKey = isProg ? (home + (g.modInt || 3)) % 12 : home;
         var bridgePlan = isProg
           ? [
