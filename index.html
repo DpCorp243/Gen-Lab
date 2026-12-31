@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.12</title>
+  <title>Gen Lab — v5.6.13</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -414,7 +414,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.12</span>
+          <span class="ver-pill">v5.6.13</span>
         </div>
       </div>
       <div class="top-acts">
@@ -482,7 +482,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.12 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.13 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -627,6 +627,8 @@
       var harmTab = 'circle'; // 'circle' | 'caged' | 'voicings'
       var voicingFilter = 'all'; // 'all' | 'open' | 'slash' | 'ext' | 'caged'
       var voicingSearch = '';
+      var voicingGroupMode = 'pitch'; // 'pitch' | 'letter'
+      var voicingLetter = 'C';
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
 
       /* SEQUENCER & LIVE MAQUETA RUNTIME STATE */
@@ -893,6 +895,12 @@
           { suf: 'm', ivs: [0, 3, 7] },
           { suf: '5', ivs: [0, 7] },
           { suf: '7', ivs: [0, 4, 7, 10] },
+          { suf: '9', ivs: [0, 2, 4, 7, 10] },
+          { suf: '9', ivs: [0, 2, 4, 10] },
+          { suf: 'maj9', ivs: [0, 2, 4, 7, 11] },
+          { suf: 'maj9', ivs: [0, 2, 4, 11] },
+          { suf: 'm9', ivs: [0, 2, 3, 7, 10] },
+          { suf: 'm9', ivs: [0, 2, 3, 10] },
           { suf: '7#9', ivs: [0, 3, 4, 7, 10] },
           { suf: '7#9', ivs: [0, 3, 4, 10] },
           { suf: 'maj7', ivs: [0, 4, 7, 11] },
@@ -1714,6 +1722,7 @@
           if (qual === 'm7')    return [-1, b, b + 2, b, b + 1, b];
           if (qual === 'add9')  return [-1, b, b + 2, b + 4, b + 2, b];
           if (qual === '7')     return [-1, b, b + 2, b, b + 2, b];
+          if (qual === '9')     return b >= 1 ? [-1, b, b - 1, b, b, -1] : [-1, 0, 2, 4, 2, 3];
           if (qual === '7#9')   return [-1, b, b + 1, b, b + 3, -1];
           if (qual === 'sus2')  return [-1, b, b + 2, b, b + 2, b];
           if (qual === 'sus4')  return [-1, b, b + 2, b + 3, b + 3, b];
@@ -1735,6 +1744,7 @@
           if (qual === 'm7')    return [b, b + 2, b, b, b, b];
           if (qual === 'add9')  return [b, b + 2, b + 4, b + 1, b, b];
           if (qual === '7')     return [b, b + 2, b, b + 1, b, b];
+          if (qual === '9')     return b === 0 ? [0, 2, 0, 1, 0, 2] : [b, -1, b, b + 1, b + 2, -1];
           if (qual === '7#9')   return [b, -1, b, b + 1, b + 3, -1];
           if (qual === 'sus2')  return [b, b + 2, b + 4, b + 4, b, b];
           if (qual === 'sus4')  return [b, b + 2, b + 2, b + 2, b, b];
@@ -3472,6 +3482,7 @@
           { q: 'maj7',  suf: 'maj7',  cat: 'maj7' },
           { q: 'm7',    suf: 'm7',    cat: 'm7' },
           { q: '7',     suf: '7',     cat: '7' },
+          { q: '9',     suf: '9',     cat: null },
           { q: '7#9',   suf: '7#9',   cat: null },
           { q: 'add9',  suf: 'add9',  cat: null },
           { q: 'madd9', suf: 'madd9', cat: null },
@@ -3562,6 +3573,33 @@
           }
         });
         return list;
+      }
+      function getVoicingsForLetter(letter) {
+        var LETTER_PCS = {
+          C: [0, 1],
+          D: [1, 2, 3],
+          E: [3, 4],
+          F: [5, 6],
+          G: [6, 7, 8],
+          A: [8, 9, 10],
+          B: [10, 11]
+        };
+        var pcs = LETTER_PCS[letter] || [0];
+        var out = [];
+        var seen = {};
+        pcs.forEach(function (pc) {
+          var items = getAllVoicingsForRoot(pc);
+          items.forEach(function (it) {
+            var m = String(it.title || '').match(/^([A-G])([#b]?)/);
+            if (!m || m[1] !== letter) return;
+            var key = it.title + '|' + it.kind + '|' + it.frets.join(',');
+            if (!seen[key]) {
+              seen[key] = true;
+              out.push(it);
+            }
+          });
+        });
+        return out;
       }
       function renderHarmony(bd) {
         var es = state.uiLang === 'es';
@@ -3783,17 +3821,37 @@
           vibeBox.appendChild(vGrid);
           bd.appendChild(vibeBox);
         } else if (harmTab === 'voicings') {
+          var gmRow = mk('div', 'row-between');
+          gmRow.appendChild(mk('span', 'mut', es ? 'Agrupar posturas:' : 'Group voicings:'));
+          var gmSeg = mk('div', 'seg');
+          var bGm1 = mk('button', voicingGroupMode === 'pitch' ? 'active' : '', es ? 'Por tono' : 'By pitch'); bGm1.type = 'button';
+          var bGm2 = mk('button', voicingGroupMode === 'letter' ? 'active' : '', es ? 'Por letra' : 'By letter'); bGm2.type = 'button';
+          bGm1.addEventListener('click', function () { voicingGroupMode = 'pitch'; renderAll(); });
+          bGm2.addEventListener('click', function () { voicingGroupMode = 'letter'; renderAll(); });
+          gmSeg.appendChild(bGm1); gmSeg.appendChild(bGm2);
+          gmRow.appendChild(gmSeg);
+          bd.appendChild(gmRow);
+
           var vRootRow = mk('div', 'row');
-          for (var vr = 0; vr < 12; vr++) {
-            (function (pc) {
-              var rb = mk('button', 'btn xs' + (cagedRoot === pc ? ' active' : ''), pcName(pc)); rb.type = 'button';
-              rb.addEventListener('click', function () { cagedRoot = pc; renderAll(); });
+          if (voicingGroupMode === 'letter') {
+            ['C', 'D', 'E', 'F', 'G', 'A', 'B'].forEach(function (lt) {
+              var lbl = state.notation === 'es' ? (ES_MAP[lt] || lt) : lt;
+              var rb = mk('button', 'btn xs' + (voicingLetter === lt ? ' active' : ''), lbl); rb.type = 'button';
+              rb.addEventListener('click', function () { voicingLetter = lt; renderAll(); });
               vRootRow.appendChild(rb);
-            })(vr);
+            });
+          } else {
+            for (var vr = 0; vr < 12; vr++) {
+              (function (pc) {
+                var rb = mk('button', 'btn xs' + (cagedRoot === pc ? ' active' : ''), pcName(pc)); rb.type = 'button';
+                rb.addEventListener('click', function () { cagedRoot = pc; renderAll(); });
+                vRootRow.appendChild(rb);
+              })(vr);
+            }
           }
           bd.appendChild(vRootRow);
 
-          var allV = getAllVoicingsForRoot(cagedRoot);
+          var allV = voicingGroupMode === 'letter' ? getVoicingsForLetter(voicingLetter) : getAllVoicingsForRoot(cagedRoot);
           var vCard = mk('div', 'list-card');
           var vTitleEl = mk('strong', '', '');
           vCard.appendChild(vTitleEl);
@@ -3822,7 +3880,7 @@
           function fillVoicingGrid() {
             while (vGridAll.firstChild) vGridAll.removeChild(vGridAll.firstChild);
             var q = (voicingSearch || '').trim().toLowerCase();
-            var extRe = /(add9|madd9|maj9|m9|6|m6|7#9|7b5|7sus4|aug|m7b5|dim|sus2|sus4)/i;
+            var extRe = /(add9|madd9|maj9|m9|9|6|m6|7#9|7b5|7sus4|aug|m7b5|dim|sus2|sus4)/i;
             var filtered = allV.filter(function (item) {
               if (voicingFilter === 'open' && item.kind !== 'Abierto') return false;
               if (voicingFilter === 'slash' && item.kind !== 'Slash') return false;
@@ -3834,7 +3892,10 @@
               }
               return true;
             });
-            vTitleEl.textContent = (es ? 'Posturas de ' : 'Voicings for ') + pcName(cagedRoot) + ' (' + filtered.length + '/' + allV.length + ')';
+            var grpLbl = voicingGroupMode === 'letter'
+              ? (state.notation === 'es' ? (ES_MAP[voicingLetter] || voicingLetter) : voicingLetter) + ' (b / ♮ / #)'
+              : pcName(cagedRoot);
+            vTitleEl.textContent = (es ? 'Posturas de ' : 'Voicings for ') + grpLbl + ' (' + filtered.length + '/' + allV.length + ')';
             filtered.forEach(function (item) {
               var c = mk('button', 'dia-card', ''); c.type = 'button';
               c.appendChild(mk('span', 'dia-roman', item.kind));
