@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.22</title>
+  <title>Gen Lab — v5.6.23</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -246,6 +246,19 @@
     .comp-card.playing svg line { stroke: #999999; }
     .comp-card.playing svg text { fill: #555555; }
     .comp-card-mini { width: 100%; max-width: 62px; }
+    .comp-card.empty-slot {
+      border-style: dashed; border-color: var(--border-hi); background: #0e0e0e;
+      justify-content: center; min-height: 92px; color: var(--mut); cursor: default;
+    }
+    .comp-card.empty-slot.next-slot {
+      border-color: #ffffff; color: #ffffff; background: #161616;
+    }
+    .capo-banner {
+      background: #171717; border: 1.5px solid #ffffff; color: #ffffff;
+      border-radius: 11px; padding: 8px 10px; font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left;
+    }
     .artist-hits { display: flex; flex-direction: column; gap: 5px; }
     .artist-hit {
       background: #161616; border: 1px solid var(--border-hi); border-radius: 10px;
@@ -460,7 +473,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.22</span>
+          <span class="ver-pill">v5.6.23</span>
         </div>
       </div>
       <div class="top-acts">
@@ -529,7 +542,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.22 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.23 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -720,6 +733,7 @@
       var voicingFilter = 'all'; // 'all' | 'open' | 'slash' | 'ext' | 'caged'
       var voicingSearch = '';
       var compArtistQuery = '';
+      var compIdeaSeed = 0;
       var voicingGroupMode = 'pitch'; // 'pitch' | 'letter'
       var voicingLetter = 'C';
       var cagedRoot = 0, cagedQual = 'maj', cagedShapeIdx = 0;
@@ -4262,22 +4276,26 @@
         }
 
         var mKey = state.compMood || 'melancholic';
+        var vIdx = compIdeaSeed % 2;
         var versePlan = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
         var chorusPlan = g.chorus || [{ deg: 3 }, { deg: 0 }, { deg: 4 }, { deg: 5 }];
-        var keepGenreArc = !!g.complex || gKey === 'prog' || gKey === 'deftones' || gKey === 'lofi' || gKey === 'bossa';
-        if (!keepGenreArc && mKey === 'sad') {
-          versePlan  = [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }];
-          chorusPlan = [{ deg: 3 }, { deg: 5 }, { deg: 0 }, { deg: 4 }];
-        } else if (!keepGenreArc && mKey === 'tense') {
-          versePlan  = [{ deg: 5 }, { deg: 1 }, { deg: 3 }, { deg: 4 }];
+        if (mKey === 'sad') {
+          versePlan  = vIdx === 0 ? [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }] : [{ deg: 5 }, { deg: 1 }, { deg: 3 }, { customOff: g.orange.off, customQual: g.orange.qual }];
+          chorusPlan = vIdx === 0 ? [{ deg: 3 }, { deg: 5 }, { deg: 0 }, { deg: 4 }] : [{ deg: 3 }, { customOff: g.red.off, customQual: g.red.qual }, { deg: 5 }, { deg: 4 }];
+        } else if (mKey === 'tense') {
+          versePlan  = vIdx === 0 ? [{ deg: 5 }, { deg: 1 }, { customOff: g.orange.off, customQual: g.orange.qual }, { deg: 4 }] : [{ deg: 0 }, { customOff: g.red.off, customQual: g.red.qual }, { deg: 5 }, { deg: 4 }];
           chorusPlan = [{ deg: 5 }, { deg: 3 }, { deg: 1 }, { deg: 4 }];
         } else if (mKey === 'dreamy') {
-          versePlan  = [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }];
-          chorusPlan = [{ deg: 3 }, { deg: 0 }, { deg: 2 }, { deg: 5 }];
+          versePlan  = vIdx === 0 ? (g.verse || [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }]) : [{ deg: 3 }, { deg: 0 }, { deg: 2 }, { deg: 1 }];
+          chorusPlan = [{ deg: 3 }, { deg: 0 }, { customOff: g.orange.off, customQual: g.orange.qual }, { deg: 5 }];
         } else if (mKey === 'happy') {
-          versePlan  = [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }];
-          chorusPlan = [{ deg: 3 }, { deg: 4 }, { deg: 0 }, { deg: 0 }];
+          versePlan  = vIdx === 0 ? [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }] : [{ deg: 0 }, { deg: 3 }, { deg: 4 }, { deg: 0 }];
+          chorusPlan = [{ deg: 3 }, { deg: 4 }, { deg: 0 }, { deg: 5 }];
+        } else if (vIdx === 1) {
+          versePlan  = [{ deg: 0 }, { deg: 5 }, { customOff: g.orange.off, customQual: g.orange.qual }, { deg: 4 }];
+          chorusPlan = [{ deg: 3 }, { deg: 0 }, { deg: 1 }, { deg: 4 }];
         }
+        compIdeaSeed++;
         var bridgeKey = isProg ? (home + (g.modInt || 3)) % 12 : home;
         var bridgePlan = isProg
           ? [
@@ -4680,15 +4698,15 @@
           if (typeof state.compCurrentKey !== 'number') state.compCurrentKey = state.harmKeyIdx;
           ensureSections();
 
-          // CARD 1: Clean Setup + Artist Reference Search
+          // CARD 1: Simple Style, Mood & Key Setup (auto-applies sound on change!)
           var cfgCard = mk('div', 'list-card');
-          cfgCard.appendChild(mk('strong', '', es ? '1. Estilo y referencia' : '1. Style & reference'));
+          cfgCard.appendChild(mk('strong', '', es ? '1. Elige tu sonido y tono' : '1. Pick style & key'));
 
           var artInp = document.createElement('input');
           artInp.type = 'text';
           artInp.placeholder = es
-            ? '🔎 ¿A quién quieres sonar? (ej. Radiohead, Deftones, Cerati, Sui Generis...)'
-            : '🔎 Sound like an artist? (e.g. Radiohead, Deftones, Mac DeMarco...)';
+            ? '🔎 Buscar artista (ej. Spinetta, Cocteau Twins, Radiohead, Signalis...)'
+            : '🔎 Search artist (e.g. Spinetta, Cocteau Twins, Radiohead...)';
           artInp.value = compArtistQuery;
           cfgCard.appendChild(artInp);
 
@@ -4703,7 +4721,7 @@
             }).slice(0, 4);
             artHitsBox.style.display = 'flex';
             if (!matches.length) {
-              artHitsBox.appendChild(mk('div', 'mut', es ? 'Sin coincidencia directa — elige un género abajo.' : 'No direct match — pick a genre below.'));
+              artHitsBox.appendChild(mk('div', 'mut', es ? 'Sin coincidencia — elige un género abajo.' : 'No match — pick a genre below.'));
               return;
             }
             matches.forEach(function (a) {
@@ -4715,7 +4733,7 @@
               left.appendChild(mk('strong', '', a.name));
               left.appendChild(mk('div', 'mut', gObj[state.uiLang] + ' · ' + mObj[state.uiLang]));
               rowBtn.appendChild(left);
-              rowBtn.appendChild(mk('span', 'pill solid', es ? 'Usar ⚡' : 'Use ⚡'));
+              rowBtn.appendChild(mk('span', 'pill solid', es ? 'Aplicar' : 'Apply'));
               rowBtn.addEventListener('click', function () {
                 state.compMood = a.mood;
                 state.compMode = a.mode || 'song';
@@ -4733,13 +4751,10 @@
           fillArtistHits();
           cfgCard.appendChild(artHitsBox);
 
-          // Clean Genre Dropdown (no artist names) + 1-tap Sound Setup
+          // Genre dropdown (auto-applies BPM, chorus, reverb & drum preset!)
           var curGKey = (state.compGenre && COMP_GENRES[state.compGenre]) ? state.compGenre : 'indie';
           var curG = COMP_GENRES[curGKey];
-          var gSelRow = mk('div', 'row-between');
-          gSelRow.style.flexWrap = 'nowrap'; gSelRow.style.gap = '6px';
           var gSel = document.createElement('select');
-          gSel.style.flex = '1 1 auto';
           Object.keys(COMP_GENRES).forEach(function (gk) {
             var opt = document.createElement('option');
             opt.value = gk;
@@ -4748,18 +4763,11 @@
             gSel.appendChild(opt);
           });
           gSel.addEventListener('change', function () {
-            state.compGenre = gSel.value;
-            state.harmFlavor = COMP_GENRES[gSel.value].flavor;
-            saveState(); renderAll();
+            applyComposerGenreSetup(gSel.value);
           });
-          var bApplyG = mk('button', 'btn xs pri', es ? '⚡ Sonido' : '⚡ Sound');
-          bApplyG.type = 'button'; bApplyG.style.whiteSpace = 'nowrap'; bApplyG.style.flexShrink = '0';
-          bApplyG.addEventListener('click', function () { applyComposerGenreSetup(curGKey); });
-          gSelRow.appendChild(gSel); gSelRow.appendChild(bApplyG);
-          cfgCard.appendChild(gSelRow);
-          cfgCard.appendChild(mk('div', 'mut mono', es ? curG.dnaEs : curG.dnaEn));
+          cfgCard.appendChild(gSel);
 
-          // Compact Mood Chips
+          // Mood Chips
           var mRow = mk('div', 'row');
           Object.keys(COMP_MOODS).forEach(function (mkKey) {
             var mb = mk('button', 'btn xs' + ((state.compMood || 'melancholic') === mkKey ? ' active' : ''), COMP_MOODS[mkKey][state.uiLang]);
@@ -4773,7 +4781,7 @@
           });
           cfgCard.appendChild(mRow);
 
-          // Compact Key + Mode + Voicing Row
+          // Key + Easy/Barre Row
           var kmRow = mk('div', 'row-between');
           kmRow.style.gap = '6px';
           var kSel = document.createElement('select');
@@ -4794,7 +4802,7 @@
             saveState(); renderAll();
           });
           var mSeg = mk('div', 'seg seg-sq');
-          var bMd1 = mk('button', (state.compMode || 'song') === 'song' ? 'active' : '', es ? 'Canción 4c' : 'Song 4b'); bMd1.type = 'button';
+          var bMd1 = mk('button', (state.compMode || 'song') === 'song' ? 'active' : '', es ? 'Normal' : 'Normal'); bMd1.type = 'button';
           var bMd2 = mk('button', state.compMode === 'progressive' ? 'active' : '', es ? 'Progresivo' : 'Prog'); bMd2.type = 'button';
           bMd1.addEventListener('click', function () { state.compMode = 'song'; saveState(); renderAll(); });
           bMd2.addEventListener('click', function () { state.compMode = 'progressive'; saveState(); renderAll(); });
@@ -4802,22 +4810,24 @@
           kmRow.appendChild(kSel); kmRow.appendChild(mSeg); kmRow.appendChild(vSeg);
           cfgCard.appendChild(kmRow);
 
-          // Smart Capo suggestion for barre-heavy keys
+          // High-visibility Smart Capo banner for hard keys
           var SMART_CAPO = {
-            1:  { capo: 1, playKey: 0 }, // C# -> Capo 1 (C)
-            3:  { capo: 1, playKey: 2 }, // D# -> Capo 1 (D)
-            5:  { capo: 1, playKey: 4 }, // F  -> Capo 1 (E)
-            6:  { capo: 2, playKey: 4 }, // F# -> Capo 2 (E)
-            8:  { capo: 1, playKey: 7 }, // G# -> Capo 1 (G)
-            10: { capo: 1, playKey: 9 }, // A# -> Capo 1 (A)
-            11: { capo: 2, playKey: 9 }  // B  -> Capo 2 (A)
+            1:  { capo: 1, playKey: 0 },
+            3:  { capo: 1, playKey: 2 },
+            5:  { capo: 1, playKey: 4 },
+            6:  { capo: 2, playKey: 4 },
+            8:  { capo: 1, playKey: 7 },
+            10: { capo: 1, playKey: 9 },
+            11: { capo: 2, playKey: 9 }
           };
           var scInfo = SMART_CAPO[state.compHomeKey];
           if (scInfo && (Number(state.capo) || 0) === 0) {
-            var scBtn = mk('button', 'btn xs', es
-              ? ('🎸 Capo ' + scInfo.capo + ' (toca fácil en ' + pcName(scInfo.playKey) + ', suena en ' + pcName(state.compHomeKey) + ')')
-              : ('🎸 Capo ' + scInfo.capo + ' (easy shapes in ' + pcName(scInfo.playKey) + ', sounds ' + pcName(state.compHomeKey) + ')'));
+            var scBtn = mk('button', 'capo-banner', '');
             scBtn.type = 'button';
+            scBtn.appendChild(mk('span', '', es
+              ? ('💡 Tono difícil — Usa Capo ' + scInfo.capo + ' y toca fácil en ' + pcName(scInfo.playKey))
+              : ('💡 Hard key — Use Capo ' + scInfo.capo + ' & play easy in ' + pcName(scInfo.playKey))));
+            scBtn.appendChild(mk('span', 'pill solid', es ? 'Activar' : 'Enable'));
             scBtn.addEventListener('click', function () {
               state.capo = scInfo.capo;
               state.compHomeKey = scInfo.playKey;
@@ -4825,24 +4835,23 @@
               state.harmKeyIdx = scInfo.playKey;
               state.harmVoicing = 'open';
               saveState(); renderAll();
-              toast((es ? 'Capo ' : 'Capo ') + scInfo.capo + ' · ' + pcName(scInfo.playKey) + ' ✓');
+              toast((es ? 'Capo ' : 'Capo ') + scInfo.capo + ' activado · Toca en ' + pcName(scInfo.playKey) + ' ✓');
             });
             cfgCard.appendChild(scBtn);
           }
           bd.appendChild(cfgCard);
 
-          // CARD 2: Live Song Strip right here (so you always see where chords go!)
+          // CARD 2: Visual 4-Slot Sequence Builder
           var stCard = mk('div', 'list-card');
           var tBeats = totalBeats(state.progression);
-          var barsDone = Math.round((tBeats / 4) * 10) / 10;
           var isMod = state.compCurrentKey !== state.compHomeKey;
 
           var stHdr = mk('div', 'row-between');
           stHdr.appendChild(mk('strong', '', es
-            ? ('2. Tu maqueta' + (isMod ? ' · En ' + pcName(state.compCurrentKey) + ' (Casa: ' + pcName(state.compHomeKey) + ')' : ' (' + pcName(state.compHomeKey) + ')'))
-            : ('2. Your sketch' + (isMod ? ' · In ' + pcName(state.compCurrentKey) + ' (Home: ' + pcName(state.compHomeKey) + ')' : ' (' + pcName(state.compHomeKey) + ')'))));
-          stHdr.appendChild(mk('span', 'pill' + (state.compMode === 'song' && barsDone >= 4 ? ' solid' : ''),
-            state.compMode === 'song' ? (barsDone + '/4 comp.') : (barsDone + ' comp.')));
+            ? ('2. Tu secuencia (' + pcName(state.compCurrentKey) + (Number(state.capo) > 0 ? ' · Capo ' + state.capo : '') + ')')
+            : ('2. Your sequence (' + pcName(state.compCurrentKey) + (Number(state.capo) > 0 ? ' · Capo ' + state.capo : '') + ')')));
+          stHdr.appendChild(mk('span', 'pill' + (state.progression.length >= 4 ? ' solid' : ''),
+            state.progression.length + '/4 ' + (es ? 'acordes' : 'chords')));
           stCard.appendChild(stHdr);
 
           var cSecBar = mk('div', 'sec-bar');
@@ -4859,52 +4868,57 @@
           });
           stCard.appendChild(cSecBar);
 
-          var activeSecObj = getActiveSection();
-          if (activeSecObj && activeSecObj.desc) {
-            stCard.appendChild(mk('div', 'mut', activeSecObj.desc));
-          }
-
-          if (!state.progression.length) {
-            stCard.appendChild(mk('span', 'mut', es ? 'Vacío · Pica "+" abajo o genera una maqueta.' : 'Empty · Tap "+" below or generate a blueprint.'));
-          } else {
-            var cGrid = mk('div', 'comp-cards-grid');
-            state.progression.forEach(function (ch, cIdx) {
-              var isPl = seqPlaying && !seqInCount && seqStepIdx === cIdx;
-              var isR = !!ch.isRest || ch.label === 'Silencio';
-              var card = mk('button', 'comp-card' + (isPl ? ' playing' : ''), '');
-              card.type = 'button';
-              card.appendChild(mk('span', 'dia-roman', '#' + (cIdx + 1) + ' · ' + fmtBeats(ch.beats)));
-              if (!isR) {
-                var mw = mk('div', 'comp-card-mini');
-                mw.appendChild(renderMiniSVG(ch.frets, isPl));
-                card.appendChild(mw);
-                card.appendChild(mk('span', 'dia-name', translateChordLabel(ch.label)));
+          // Always show at least 4 slots so the user sees the sequence building step by step!
+          var totalSlots = Math.max(4, state.progression.length);
+          var cGrid = mk('div', 'comp-cards-grid');
+          for (var sIdx = 0; sIdx < totalSlots; sIdx++) {
+            (function (idx) {
+              var ch = state.progression[idx];
+              if (ch) {
+                var isPl = seqPlaying && !seqInCount && seqStepIdx === idx;
+                var isR = !!ch.isRest || ch.label === 'Silencio';
+                var card = mk('button', 'comp-card' + (isPl ? ' playing' : ''), '');
+                card.type = 'button';
+                card.appendChild(mk('span', 'dia-roman', '#' + (idx + 1)));
+                if (!isR) {
+                  var mw = mk('div', 'comp-card-mini');
+                  mw.appendChild(renderMiniSVG(ch.frets, isPl));
+                  card.appendChild(mw);
+                  card.appendChild(mk('span', 'dia-name', translateChordLabel(ch.label)));
+                } else {
+                  card.appendChild(mk('span', 'dia-name', '🔇'));
+                }
+                card.addEventListener('click', function () {
+                  if (!isR) loadChordToEditor(ch.frets);
+                });
+                cGrid.appendChild(card);
               } else {
-                card.appendChild(mk('span', 'dia-name', '🔇'));
-                card.appendChild(mk('span', 'dia-roman', es ? 'Silencio' : 'Rest'));
+                var isNext = (idx === state.progression.length);
+                var emptyC = mk('div', 'comp-card empty-slot' + (isNext ? ' next-slot' : ''));
+                emptyC.appendChild(mk('span', 'dia-roman', '#' + (idx + 1)));
+                emptyC.appendChild(mk('span', 'mut', isNext ? (es ? 'Elige ↓' : 'Pick ↓') : '—'));
+                cGrid.appendChild(emptyC);
               }
-              card.addEventListener('click', function () {
-                if (!isR) loadChordToEditor(ch.frets);
-              });
-              cGrid.appendChild(card);
-            });
-            stCard.appendChild(cGrid);
+            })(sIdx);
           }
+          stCard.appendChild(cGrid);
 
           var qBar = mk('div', 'row');
           qBar.style.flexWrap = 'nowrap'; qBar.style.gap = '6px';
-          var bQPlay = mk('button', 'btn xs' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? '■ Stop' : (es ? '▶ Escuchar' : '▶ Play'));
+          var bQPlay = mk('button', 'btn sm' + (seqPlaying ? ' active' : ' pri'), seqPlaying ? '■ Stop' : (es ? '▶ Escuchar' : '▶ Play'));
           bQPlay.type = 'button'; bQPlay.style.flex = '1 1 auto';
           bQPlay.addEventListener('click', function () { if (seqPlaying) stopSequencer(); else startSequencer(); });
-          var bQUndo = mk('button', 'btn xs', '↶');
+          var bGenSong = mk('button', 'btn sm', es ? '🎲 Nueva idea' : '🎲 New idea');
+          bGenSong.type = 'button';
+          bGenSong.addEventListener('click', generateFullSongBlueprint);
+          var bQUndo = mk('button', 'btn sm', '↶');
           bQUndo.type = 'button'; bQUndo.disabled = !state.progression.length;
-          bQUndo.title = es ? 'Quitar último acorde' : 'Remove last chord';
           bQUndo.addEventListener('click', function () {
             if (!state.progression.length) return;
             state.progression.pop();
             saveState(); renderAll();
           });
-          var bQClr = mk('button', 'btn xs', '🗑');
+          var bQClr = mk('button', 'btn sm', '🗑');
           bQClr.type = 'button'; bQClr.disabled = !state.progression.length;
           bQClr.addEventListener('click', function () {
             stopSequencer();
@@ -4913,21 +4927,18 @@
             state.harmKeyIdx = state.compHomeKey;
             saveState(); renderAll();
           });
-          qBar.appendChild(bQPlay); qBar.appendChild(bQUndo); qBar.appendChild(bQClr);
+          qBar.appendChild(bQPlay); qBar.appendChild(bGenSong); qBar.appendChild(bQUndo); qBar.appendChild(bQClr);
           stCard.appendChild(qBar);
-
-          var genActs = mk('div', 'grid-2');
-          var bCompPhrase = mk('button', 'btn sm', es ? '✨ Completar 4 comp.' : '✨ Complete 4 bars'); bCompPhrase.type = 'button';
-          bCompPhrase.addEventListener('click', completeComposerPhrase);
-          var bGenSong = mk('button', 'btn sm pri', es ? '🎼 Verso + Coro + Puente' : '🎼 Verse + Chorus + Bridge'); bGenSong.type = 'button';
-          bGenSong.addEventListener('click', generateFullSongBlueprint);
-          genActs.appendChild(bCompPhrase); genActs.appendChild(bGenSong);
-          stCard.appendChild(genActs);
           bd.appendChild(stCard);
 
-          // CARD 3: Minimalist 1-Line 5-Color Traffic Light
+          // CARD 3: Tap-to-Advance Traffic Light (tapping a chord adds it & advances to the next slot!)
           var mvCard = mk('div', 'list-card');
-          mvCard.appendChild(mk('strong', '', es ? '3. Semáforo (toca para oír · + agrega)' : '3. Traffic light (tap to hear · + adds)'));
+          var lastChordName = state.progression.length
+            ? translateChordLabel(state.progression[state.progression.length - 1].label)
+            : '';
+          mvCard.appendChild(mk('strong', '', lastChordName
+            ? (es ? ('3. Elige el acorde #' + (state.progression.length + 1) + ' (después de ' + lastChordName + ')') : ('3. Pick chord #' + (state.progression.length + 1) + ' (after ' + lastChordName + ')'))
+            : (es ? '3. Toca un acorde para empezar tu secuencia' : '3. Tap a chord to start your sequence')));
 
           var levelNames = {
             home:   es ? '🏠 Casa' : '🏠 Home',
@@ -4941,21 +4952,26 @@
           var cMoves = getComposerMoves();
           cMoves.forEach(function (mv) {
             var item = mk('div', 'comp-move lvl-' + mv.level);
+
+            // Left button: Preview sound only
+            var bPrev = mk('button', 'btn xs', '🔊');
+            bPrev.type = 'button';
+            bPrev.title = es ? 'Solo escuchar' : 'Preview only';
+            bPrev.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              loadChordToEditor(mv.frets);
+            });
+
+            // Main area: Tap to ADD & ADVANCE the sequence immediately!
             var mid = mk('div', 'chess-l');
             var topLine = mk('div', 'row');
             topLine.style.gap = '6px';
             topLine.appendChild(mk('strong', '', translateChordLabel(mv.labelEn)));
-            topLine.appendChild(mk('span', 'comp-badge lvl-' + mv.level, levelNames[mv.level] + ' · ' + mv.roman));
+            topLine.appendChild(mk('span', 'comp-badge lvl-' + mv.level, levelNames[mv.level]));
             topLine.appendChild(mk('span', 'mut', es ? mv.roleEs : mv.roleEn));
             mid.appendChild(topLine);
-            mid.addEventListener('click', function () {
-              loadChordToEditor(mv.frets);
-            });
 
-            var bAdd = mk('button', 'btn xs pri', '+');
-            bAdd.type = 'button';
-            bAdd.style.minWidth = '34px';
-            bAdd.addEventListener('click', function () {
+            function addAndAdvance() {
               playChord(mv.frets, 0.95, false);
               state.progression.push({ frets: mv.frets.slice(), label: mv.labelEn, beats: 4, isRest: false });
               state.compLastDeg = mv.targetDeg;
@@ -4965,13 +4981,19 @@
               }
               saveState(); renderAll();
               if (mv.level === 'purple') {
-                toast((es ? 'Tono cambiado a ' : 'Key shifted to ') + pcName(mv.targetKeyPc) + ' 🟣');
-              } else if (mv.level === 'home') {
-                toast((es ? 'De vuelta a Casa (' : 'Back Home (') + pcName(mv.targetKeyPc) + ') 🏠');
+                toast((es ? 'Agregado · Tono cambió a ' : 'Added · Key shifted to ') + pcName(mv.targetKeyPc) + ' 🟣');
+              } else {
+                toast('+ ' + translateChordLabel(mv.labelEn) + ' (#' + state.progression.length + ')');
               }
-            });
+            }
+            mid.addEventListener('click', addAndAdvance);
 
-            item.appendChild(mid); item.appendChild(bAdd);
+            var bAdd = mk('button', 'btn xs pri', '+');
+            bAdd.type = 'button';
+            bAdd.style.minWidth = '32px';
+            bAdd.addEventListener('click', addAndAdvance);
+
+            item.appendChild(bPrev); item.appendChild(mid); item.appendChild(bAdd);
             mvCard.appendChild(item);
           });
           bd.appendChild(mvCard);
