@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gen Lab" />
-  <title>Gen Lab — v5.6.21</title>
+  <title>Gen Lab — v5.6.22</title>
   <style>
     :root {
       --bg: #0a0a0a;
@@ -460,7 +460,7 @@
         <div class="brand-kanji">弦</div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">Gen Lab</h1>
-          <span class="ver-pill">v5.6.21</span>
+          <span class="ver-pill">v5.6.22</span>
         </div>
       </div>
       <div class="top-acts">
@@ -529,7 +529,7 @@
 
     <!-- CENTERED 3-LINE FOOTER -->
     <footer class="footer-credits">
-      <div class="footer-line">弦 Gen Lab v5.6.21 · © 2026</div>
+      <div class="footer-line">弦 Gen Lab v5.6.22 · © 2026</div>
       <div class="footer-line name">José Pablo Gutiérrez Cuevas</div>
       <div class="footer-line sub">Idea original · Diciembre 2026</div>
     </footer>
@@ -1839,45 +1839,45 @@
           if (qual === 'm')     return [-1, b, b + 2, b + 2, b + 1, b];
           if (qual === 'maj7')  return [-1, b, b + 2, b + 1, b + 2, b];
           if (qual === 'm7')    return [-1, b, b + 2, b, b + 1, b];
-          if (qual === 'add9')  return [-1, b, b + 2, b + 4, b + 2, b];
+          if (qual === 'add9')  return b >= 1 ? [-1, b, b - 1, b + 2, b, -1] : [-1, 0, 2, 2, 0, 0];
           if (qual === '7')     return [-1, b, b + 2, b, b + 2, b];
-          if (qual === '9')     return b >= 1 ? [-1, b, b - 1, b, b, -1] : [-1, 0, 2, 4, 2, 3];
-          if (qual === '7#9')   return [-1, b, b + 1, b, b + 3, -1];
+          if (qual === '9')     return b >= 1 ? [-1, b, b - 1, b, b, -1] : [-1, 0, 2, 0, 2, 0];
+          if (qual === '7#9')   return b >= 1 ? [-1, b, b - 1, b, b + 1, -1] : [-1, 0, 2, 0, 2, 3];
           if (qual === 'sus2')  return [-1, b, b + 2, b + 2, b, b];
           if (qual === 'sus4')  return [-1, b, b + 2, b + 2, b + 3, b];
           if (qual === '5')     return [-1, b, b + 2, b + 2, -1, -1];
           if (qual === 'm7b5')  return [-1, b, b + 1, b, b + 1, -1];
           if (qual === 'dim')   return [-1, b, b + 1, b + 2, b + 1, -1];
-          if (qual === 'madd9') return b >= 1 ? [-1, b, b + 2, b + 4, b + 1, -1] : [-1, 0, 2, 4, 1, 0];
-          if (qual === 'maj9')  return b >= 2 ? [-1, b, b - 1, b + 1, b, -1] : [-1, b, b + 2, b + 1, b + 2, b];
+          if (qual === 'madd9') return b >= 2 ? [-1, b, b - 2, b, b, -1] : [-1, b, b + 2, b + 2, b + 1, b];
+          if (qual === 'maj9')  return b >= 1 ? [-1, b, b - 1, b + 1, b, -1] : [-1, 0, 2, 1, 0, 0];
           if (qual === 'm9')    return b >= 2 ? [-1, b, b - 2, b, b, -1] : [-1, b, b + 2, b, b + 1, b];
           if (qual === '6')     return [-1, b, b + 2, b + 2, b + 2, b + 2];
           if (qual === 'm6')    return [-1, b, b + 2, b + 2, b + 1, b + 2];
           if (qual === 'aug')   return [-1, b, b + 3, b + 2, b + 2, b + 1];
-          if (qual === '7b5')   return [-1, b, b + 2, b, b + 1, -1];
+          if (qual === '7b5')   return [-1, b, b + 1, b, b + 2, -1];
           if (qual === '7sus4') return [-1, b, b + 2, b, b + 3, b];
         } else {
           if (qual === 'maj')   return [b, b + 2, b + 2, b + 1, b, b];
           if (qual === 'm')     return [b, b + 2, b + 2, b, b, b];
           if (qual === 'maj7')  return [b, -1, b + 1, b + 1, b, -1];
-          if (qual === 'm7')    return [b, b + 2, b, b, b, b];
-          if (qual === 'add9')  return [b, b + 2, b + 4, b + 1, b, b];
-          if (qual === '7')     return [b, b + 2, b, b + 1, b, b];
-          if (qual === '9')     return b === 0 ? [0, 2, 0, 1, 0, 2] : [b, -1, b, b + 1, b + 2, -1];
+          if (qual === 'm7')    return [b, -1, b, b, b, -1];
+          if (qual === 'add9')  return [b, -1, b + 2, b + 1, b, b + 2];
+          if (qual === '7')     return [b, -1, b, b + 1, b, -1];
+          if (qual === '9')     return [b, -1, b, b + 1, b, b + 2];
           if (qual === '7#9')   return [b, -1, b, b + 1, b + 3, -1];
-          if (qual === 'sus2')  return [b, b + 2, b + 4, b + 4, b, b];
+          if (qual === 'sus2')  return [b, b + 2, b + 2, -1, b, b + 2];
           if (qual === 'sus4')  return [b, b + 2, b + 2, b + 2, b, b];
           if (qual === '5')     return [b, b + 2, b + 2, -1, -1, -1];
-          if (qual === 'm7b5')  return [b, -1, b, b, Math.max(0, b - 1), -1];
-          if (qual === 'dim')   return [b, -1, b + 1, b + 2, b + 1, -1];
+          if (qual === 'm7b5')  return b >= 1 ? [b, -1, b, b, b - 1, -1] : [0, 1, 0, 0, -1, -1];
+          if (qual === 'dim')   return b >= 1 ? [b, -1, b - 1, b, b - 1, -1] : [0, 1, 2, 0, -1, -1];
           if (qual === 'madd9') return [b, b + 2, b + 2, b, b, b + 2];
           if (qual === 'maj9')  return [b, -1, b + 1, b + 1, b, b + 2];
-          if (qual === 'm9')    return [b, b + 2, b, b, b, b + 2];
-          if (qual === '6')     return [b, b + 2, b + 2, b + 1, b + 2, b];
-          if (qual === 'm6')    return [b, b + 2, b + 2, b, b + 2, b];
+          if (qual === 'm9')    return [b, -1, b, b, b, b + 2];
+          if (qual === '6')     return b >= 1 ? [b, -1, b - 1, b + 1, b, -1] : [0, 2, 2, 1, 2, 0];
+          if (qual === 'm6')    return b >= 1 ? [b, -1, b - 1, b, b, -1] : [0, 2, 2, 0, 2, 0];
           if (qual === 'aug')   return [b, b + 3, b + 2, b + 1, b + 1, -1];
-          if (qual === '7b5')   return [b, -1, b, b + 1, b - 1, -1];
-          if (qual === '7sus4') return [b, b + 2, b, b + 2, b, b];
+          if (qual === '7b5')   return b >= 1 ? [b, -1, b, b + 1, b - 1, -1] : [0, 1, 0, 1, -1, -1];
+          if (qual === '7sus4') return [b, -1, b, b + 2, b, -1];
         }
         return [b, b + 2, b + 2, b + 1, b, b];
       }
@@ -3930,7 +3930,7 @@
         },
         darkambient: {
           es: 'Dark Ambient / Cinematográfico', en: 'Dark Ambient / Cinematic',
-          complex: true,
+          complex: true, minorScale: true,
           bpm: 64, strum: '1x', playMode: 'arp', flavor: 'mix',
           tuning: 'standard', voicing: 'open', preset: 'warm', chorus: true, reverb: 88, drumPreset: 'lofi',
           dnaEs: '64 BPM · Standard · Menor armónica, madd9, bVI, bII napolitano',
@@ -4070,9 +4070,9 @@
       }
 
       function getComposerDegreeChord(keyPc, degIdx, genreKey) {
-        var SCALE = [0, 2, 4, 5, 7, 9, 11];
-        var ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
         var g = COMP_GENRES[genreKey] || COMP_GENRES.indie;
+        var SCALE = g.minorScale ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+        var ROMANS = g.minorScale ? ['i', 'ii°', 'bIII', 'iv', 'V', 'bVI', 'bVII'] : ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
         var q = g.qMap[degIdx] || 'maj';
         return {
           rootPc: (keyPc + SCALE[degIdx]) % 12,
@@ -4169,9 +4169,12 @@
         var mKey = state.compMood || 'melancholic';
         var k = typeof state.compCurrentKey === 'number' ? state.compCurrentKey : state.harmKeyIdx;
         var isProg = state.compMode === 'progressive';
+        var keepGenreArc = !!g.complex || gKey === 'prog' || gKey === 'deftones' || gKey === 'lofi' || gKey === 'bossa';
 
         var arc;
-        if (isProg) {
+        if (keepGenreArc) {
+          arc = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
+        } else if (isProg) {
           arc = [
             { deg: mKey === 'sad' ? 5 : 0 },
             { deg: mKey === 'dreamy' ? 2 : 3 },
@@ -4180,9 +4183,9 @@
           ];
         } else if (mKey === 'sad' || mKey === 'tense') {
           arc = [{ deg: 5 }, { deg: 3 }, { deg: 0 }, { deg: 4 }];
-        } else if (!keepGenreArc && mKey === 'dreamy') {
+        } else if (mKey === 'dreamy') {
           arc = [{ deg: 0 }, { deg: 2 }, { deg: 3 }, { deg: 1 }];
-        } else if (!keepGenreArc && mKey === 'happy') {
+        } else if (mKey === 'happy') {
           arc = [{ deg: 0 }, { deg: 4 }, { deg: 5 }, { deg: 3 }];
         } else {
           arc = g.verse || [{ deg: 0 }, { deg: 5 }, { deg: 3 }, { deg: 4 }];
@@ -4798,6 +4801,34 @@
           mSeg.appendChild(bMd1); mSeg.appendChild(bMd2);
           kmRow.appendChild(kSel); kmRow.appendChild(mSeg); kmRow.appendChild(vSeg);
           cfgCard.appendChild(kmRow);
+
+          // Smart Capo suggestion for barre-heavy keys
+          var SMART_CAPO = {
+            1:  { capo: 1, playKey: 0 }, // C# -> Capo 1 (C)
+            3:  { capo: 1, playKey: 2 }, // D# -> Capo 1 (D)
+            5:  { capo: 1, playKey: 4 }, // F  -> Capo 1 (E)
+            6:  { capo: 2, playKey: 4 }, // F# -> Capo 2 (E)
+            8:  { capo: 1, playKey: 7 }, // G# -> Capo 1 (G)
+            10: { capo: 1, playKey: 9 }, // A# -> Capo 1 (A)
+            11: { capo: 2, playKey: 9 }  // B  -> Capo 2 (A)
+          };
+          var scInfo = SMART_CAPO[state.compHomeKey];
+          if (scInfo && (Number(state.capo) || 0) === 0) {
+            var scBtn = mk('button', 'btn xs', es
+              ? ('🎸 Capo ' + scInfo.capo + ' (toca fácil en ' + pcName(scInfo.playKey) + ', suena en ' + pcName(state.compHomeKey) + ')')
+              : ('🎸 Capo ' + scInfo.capo + ' (easy shapes in ' + pcName(scInfo.playKey) + ', sounds ' + pcName(state.compHomeKey) + ')'));
+            scBtn.type = 'button';
+            scBtn.addEventListener('click', function () {
+              state.capo = scInfo.capo;
+              state.compHomeKey = scInfo.playKey;
+              state.compCurrentKey = scInfo.playKey;
+              state.harmKeyIdx = scInfo.playKey;
+              state.harmVoicing = 'open';
+              saveState(); renderAll();
+              toast((es ? 'Capo ' : 'Capo ') + scInfo.capo + ' · ' + pcName(scInfo.playKey) + ' ✓');
+            });
+            cfgCard.appendChild(scBtn);
+          }
           bd.appendChild(cfgCard);
 
           // CARD 2: Live Song Strip right here (so you always see where chords go!)
